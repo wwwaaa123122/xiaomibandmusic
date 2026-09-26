@@ -163,27 +163,15 @@ jobs:
             exit 0
           fi
 
-          # ① 本仓库的 Release 资源
-          URL="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" \
-            | python3 -c "import json,sys;d=json.load(sys.stdin);print(next((a['browser_download_url'] for a in d.get('assets',[]) if a['name']=='xms-wearable-lib.aar'),''))" 2>/dev/null || true)"
-          if [ -n "$URL" ]; then
-            echo "::notice::① 从 GitHub Release 下载 AAR"
-            curl -fsSL "$URL" -o "$LIB"
+          # ① 从公开项目下载官方 1.4 AAR（与官方 demo 同源，已提交进开源仓库）
+          #
+          # 不要用 A5245/WatchSDK 源码构建：那是更早的**回调式**社区版，
+          # API 签名与官方不一致（如 requestPermission 是 Permission[] 而非 varargs），
+          # 用它会导致应用在小米运动健康「设备授权管理」里根本不出现。
+          RAW="https://raw.githubusercontent.com/youshen2/com.bandbbs.ebook-android/HEAD/app/libs/xms-wearable-lib_1.4_release.aar"
+          if curl -fsSL "$RAW" -o "$LIB" 2>/dev/null; then
+            echo "::notice::① 下载官方 xms-wearable-lib 1.4 AAR"
             exit 0
-          fi
-
-          # ② 从 A5245/WatchSDK 源码构建（该仓库开源了 com.xiaomi.xms.wearable 全部实现）
-          if "$GRADLE" --version >/dev/null 2>&1; then
-            echo "::notice::② 从 A5245/WatchSDK 源码构建 AAR"
-            if git clone --depth 1 https://github.com/A5245/WatchSDK.git /tmp/WatchSDK 2>/dev/null; then
-              cd /tmp/WatchSDK/WatchDemo
-              echo "sdk.dir=${ANDROID_HOME}" > local.properties
-              if gradle :SDK:assembleRelease --no-daemon --quiet 2>/dev/null; then
-                cp SDK/build/outputs/aar/SDK-release.aar "$LIB"
-                exit 0
-              fi
-            fi
-            cd "$GITHUB_WORKSPACE"
           fi
 
           # ③ 镜像兜底：官方 demo 压缩包
@@ -198,14 +186,16 @@ jobs:
           {
             echo "## ❌ 缺少互联 SDK"
             echo ""
-            echo "构建需要 \`phone/app/libs/xms-wearable-lib.aar\`。"
-            echo "该文件**不在 Maven 上**，本仓库也未提交（见 \`phone/.gitignore\`）。四条路："
+            echo "构建需要 \`phone/app/libs/xms-wearable-lib.aar\`（官方 **1.4** 版）。"
+            echo "三条路："
             echo ""
-            echo "1. **私有仓库** — 把 AAR 直接提交进 \`phone/app/libs/\`"
-            echo "2. **公开仓库** — 把 AAR 上传为本仓库的 GitHub Release 资源，文件名保持 \`xms-wearable-lib.aar\`"
-            echo "3. **源码构建** — CI 会自动尝试从 [A5245/WatchSDK](https://github.com/A5245/WatchSDK)"
-            echo "   构建，但需要该仓库能正常编译"
-            echo "4. **设置变量** — 在 Settings → Variables 配置 \`DEMO_ZIP_URL\` 指向官方 demo 压缩包"
+            echo "1. **直接提交** — 把 AAR 放进 \`phone/app/libs/\`（推荐，CI 优先用它）"
+            echo "2. **变量兜底** — 在 Settings → Variables 配置 \`DEMO_ZIP_URL\`"
+            echo "   指向含 AAR 的官方 demo 压缩包"
+            echo "3. **手动放置** — 下载官方 1.4 AAR 后上传为本仓库 Release 资源"
+            echo ""
+            echo "⚠️ 不要换回 A5245/WatchSDK 社区版：那是旧的回调式 API，"
+            echo "   签名与官方不一致，会导致应用不出现在小米运动健康的授权列表。"
             echo ""
             echo "下载来源见 \`phone/app/libs/README.md\`。"
           } >> "$GITHUB_STEP_SUMMARY"

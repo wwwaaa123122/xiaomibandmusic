@@ -131,24 +131,31 @@ class MainActivity : AppCompatActivity() {
     /**
      * 向小米运动健康申请设备授权。
      *
-     * 首次运行会在手机上弹出授权页，用户同意后本应用才会出现在
-     * 小米运动健康 → 设备 → 授权管理 列表中，互联通道才可用。
+     * 这一步是应用出现在「小米运动健康 → 设备 → 授权管理」列表的前提。
+     * authorize() 本身立刻返回；授权页由小米运动健康弹出，用户点完
+     * 之后的真实结果通过 repo.onAuthResult 异步回来。
      */
     private fun authorize(n: Node) {
         b.tvStorage.text = "正在申请设备授权…"
         log("正在向小米运动健康申请授权…")
+        repo.onAuthResult = { ok ->
+            ui {
+                b.tvStorage.text = if (ok) "设备授权已通过" else
+                    "授权被拒绝，请到 小米运动健康→设备→授权管理 手动开启"
+            }
+            log(if (ok) "设备授权已通过" else "设备授权未通过")
+        }
         repo.authorize(n).callback(
-            onSuccess = { missing ->
-                if (missing.isEmpty()) {
-                    log("设备授权已通过")
+            onSuccess = { alreadyGranted ->
+                if (alreadyGranted) {
+                    log("设备已授权，无需弹窗")
                 } else {
-                    // 用户拒绝或超时：不阻断流程，继续尝试，失败会在后续步骤暴露
-                    log("以下权限未授权：${missing.joinToString()}（可在小米运动健康→设备→授权管理中开启）")
+                    log("已发起授权申请 —— 请在弹出的授权页点「同意」")
                 }
                 checkBandApp(n)
             },
             onFailure = { e ->
-                log("申请授权失败：${e.message}")
+                log("查询授权状态失败：${e.message}")
                 checkBandApp(n)
             }
         )
