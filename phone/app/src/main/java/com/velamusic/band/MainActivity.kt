@@ -116,12 +116,40 @@ class MainActivity : AppCompatActivity() {
             node = n
             setDevice(n.name.ifEmpty { n.id }, R.color.ok)
             log("发现设备：${n.name}（${n.id}）")
-            checkBandApp(n)
+            // 顺序与官方 demo 一致：先授权，再检查手环端，最后才建通道。
+            // 不先授权，小米运动健康的「设备授权管理」里不会出现本应用。
+            authorize(n)
             },
             onFailure = { e ->
             setDevice("未检测到小米手环", R.color.danger)
             b.tvStorage.text = "请先在「小米运动健康」里确认手环已配对"
             log("发现设备失败：${e.message}")
+            }
+        )
+    }
+
+    /**
+     * 向小米运动健康申请设备授权。
+     *
+     * 首次运行会在手机上弹出授权页，用户同意后本应用才会出现在
+     * 小米运动健康 → 设备 → 授权管理 列表中，互联通道才可用。
+     */
+    private fun authorize(n: Node) {
+        b.tvStorage.text = "正在申请设备授权…"
+        log("正在向小米运动健康申请授权…")
+        repo.authorize(n).callback(
+            onSuccess = { missing ->
+                if (missing.isEmpty()) {
+                    log("设备授权已通过")
+                } else {
+                    // 用户拒绝或超时：不阻断流程，继续尝试，失败会在后续步骤暴露
+                    log("以下权限未授权：${missing.joinToString()}（可在小米运动健康→设备→授权管理中开启）")
+                }
+                checkBandApp(n)
+            },
+            onFailure = { e ->
+                log("申请授权失败：${e.message}")
+                checkBandApp(n)
             }
         )
     }

@@ -4,6 +4,8 @@ import android.content.Context
 import com.xiaomi.xms.wearable.BaseApi
 import com.xiaomi.xms.wearable.Status
 import com.xiaomi.xms.wearable.Wearable
+import com.xiaomi.xms.wearable.auth.AuthApi
+import com.xiaomi.xms.wearable.auth.Permission
 import com.xiaomi.xms.wearable.message.MessageApi
 import com.xiaomi.xms.wearable.message.OnMessageReceivedListener
 import com.xiaomi.xms.wearable.node.Node
@@ -41,6 +43,7 @@ class BandRepository(context: Context) {
 
     private val nodeApi: NodeApi by lazy { Wearable.getNodeApi(appContext) }
     private val messageApi: MessageApi by lazy { Wearable.getMessageApi(appContext) }
+    private val authApi: AuthApi by lazy { Wearable.getAuthApi(appContext) }
 
     /** 入站消息分发器。按 type 唤醒对应等待方，多余的帧交给 onExtra。 */
     private val listener = OnMessageReceivedListener { _, bytes ->
@@ -83,8 +86,72 @@ class BandRepository(context: Context) {
     fun launchBandApp(node: Node): CompletableFuture<Void> {
         val fut = CompletableFuture<Void>()
         nodeApi.launchWearApp(node.id, "/pages/index", BaseApi.Result { status ->
-            if (status != null) fut.completeExceptionally(Exception(status.toString()))
-            else fut.complete(null)
+            completeVoid(fut, status)
+        })
+        return fut
+    }
+
+    // ---------------- 授权（关键）----------------
+
+    /**
+     * 向小米运动健康申请设备授权。
+     *
+     * **这一步不能省。** 不调用它，本应用不会出现在
+     * 小米运动健康 → 设备 → 授权管理 的列表里，互联通道也就永远建立不起来。
+     * 官方 demo 与社区实现（如 com.bandbbs.ebook）都在连上设备后立刻做这一步。
+     *
+     * 顺序必须与官方一致：
+     *   checkPermissions() 先查当前授权状态 → 未授权的再逐个 requestPermission()。
+     * 跳过 check 直接 request，授权页不会弹出。
+     *
+     * @return 授权后仍缺失的权限名；全部拿到则为空列表
+     */
+    fun authorize(node: Node): CompletableFuture<List<String>> {
+        val fut = CompletableFuture<List<String>>()
+        val wanted = arrayOf(Permission.DEVICE_MANAGER)
+        authApi.checkPermissions(node.id, wanted, object : BaseApi.Callback<Array<Boolean>> {
+            override fun onSuccess(granted: Array<Boolean>) {
+                val missing = ArrayList<Int>()
+                for (i in wanted.indices) {
+                    if (i >= granted.size || granted[i] != true) missing.add(i)
+                }
+                if (missing.isEmpty()) {
+                    fut.complete(emptyList())
+                    return
+                }
+                // 逐个申请；单项失败不阻断其余项
+                val stillMissing =
+                    java.util.Collections.synchronizedList(ArrayList<String>())
+                val latch = CountDownLatch(missing.size)
+                for (i in missing) {
+                    authApi.requestPermission(
+                        node.id, arrayOf(wanted[i]),
+                        object : BaseApi.Callback<Array<Permission>> {
+                            override fun onSuccess(result: Array<Permission>) {
+                                latch.countDown()
+                            }
+
+                            override fun onFailure(status: Status) {
+                                stillMissing.add(wanted[i].name)
+                                latch.countDown()
+                            }
+                        }
+                    )
+                }
+                // 授权页由小米运动健康弹出，给用户留足操作时间
+                if (!latch.await(AUTH_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+                    for (i in missing) {
+                        if (!stillMissing.contains(wanted[i].name)) {
+                            stillMissing.add(wanted[i].name)
+                        }
+                    }
+                }
+                fut.complete(stillMissing.toList())
+            }
+
+            override fun onFailure(status: Status) {
+                fut.completeExceptionally(Exception("查询授权失败：code=${status.code}"))
+            }
         })
         return fut
     }
@@ -95,8 +162,7 @@ class BandRepository(context: Context) {
     fun attach(node: Node): CompletableFuture<Void> {
         val fut = CompletableFuture<Void>()
         messageApi.addListener(node.id, listener, BaseApi.Result { status ->
-            if (status != null) fut.completeExceptionally(Exception(status.toString()))
-            else fut.complete(null)
+            completeVoid(fut, status)
         })
         return fut
     }
@@ -104,8 +170,7 @@ class BandRepository(context: Context) {
     fun detach(node: Node): CompletableFuture<Void> {
         val fut = CompletableFuture<Void>()
         messageApi.removeListener(node.id, BaseApi.Result { status ->
-            if (status != null) fut.completeExceptionally(Exception(status.toString()))
-            else fut.complete(null)
+            completeVoid(fut, status)
         })
         return fut
     }
@@ -116,8 +181,7 @@ class BandRepository(context: Context) {
     fun fire(node: Node, msg: Any): CompletableFuture<Void> {
         val fut = CompletableFuture<Void>()
         messageApi.sendMessage(node.id, Protocol.encode(msg), BaseApi.Result { status ->
-            if (status != null) fut.completeExceptionally(Exception(status.toString()))
-            else fut.complete(null)
+            completeVoid(fut, status)
         })
         return fut
     }
@@ -125,15 +189,24 @@ class BandRepository(context: Context) {
     /**
      * 请求-响应。发出 [msg]，等待第一个 type == [expectType] 的帧。
      * 超时以异常抛出，由调用方转成用户可见的提示。
+     *
+     * 注意：发送结果与响应必须用**两个不同的** future。
+     * 早期版本共用一个，sendMessage 成功回调里 complete(null) 会立刻
+     * 兑现响应 future，于是 request() 还没等到 ack 就返回 null。
      */
     fun request(node: Node, msg: Any, expectType: String, timeoutMs: Long): Any {
-        val fut = CompletableFuture<Any>()
-        pending[expectType] = fut
+        val resp = CompletableFuture<Any>()
+        pending[expectType] = resp
         try {
+            val sent = CompletableFuture<Void>()
             messageApi.sendMessage(node.id, Protocol.encode(msg), BaseApi.Result { status ->
-                if (status != null) fut.completeExceptionally(Exception(status.toString()))
+                completeVoid(sent, status)
             })
-            return fut.get(timeoutMs, TimeUnit.MILLISECONDS)
+            // 发送失败就没必要再等响应了；成功则什么都不做，交给监听器兑现 resp
+            sent.whenComplete { _, err ->
+                if (err != null) resp.completeExceptionally(err)
+            }
+            return resp.get(timeoutMs, TimeUnit.MILLISECONDS)
         } finally {
             pending.remove(expectType)
         }
@@ -141,6 +214,25 @@ class BandRepository(context: Context) {
 }
 
 // ==================== 工具函数 ====================
+
+/**
+ * 把 SDK 的 Result<Status> 回调转成 CompletableFuture。
+ *
+ * 注意：onResult() 传来的 Status **永远非 null** —— 成功时是
+ * Status.RESULT_SUCCESS（code=0），失败时是负值。
+ * 所以不能写成 `if (status != null) 失败`，那会把每一次成功都当失败。
+ * 判断成败必须用 SDK 自带的 isSuccess()。
+ */
+private fun completeVoid(fut: CompletableFuture<Void>, status: Status?) {
+    if (status != null && !status.isSuccess()) {
+        fut.completeExceptionally(Exception("互联调用失败：code=${status.code}"))
+    } else {
+        fut.complete(null)
+    }
+}
+
+/** 授权页是用户在手表/手机上手动点的，超时给足。 */
+private const val AUTH_TIMEOUT_MS = 60_000L
 
 /** 只取帧的 type 字段，用于分发。 */
 private fun typeOf(msg: Any): String = when (msg) {
