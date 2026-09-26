@@ -32,23 +32,16 @@ object LrcExtractor {
     /** 从内嵌标签读歌词。需要 API 26+，低版本直接返回 null。 */
     fun embedded(context: Context, uri: Uri): ByteArray? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val r = MediaMetadataRetriever()
         return try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                MediaMetadataRetriever(context, uri).use { r ->
-                    val text = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LYRICS)
-                    if (text != null && text.trim().isNotEmpty()) text.toByteArray(Charsets.UTF_8)
-                    else null
-                }
-            } else {
-                MediaMetadataRetriever().use { r ->
-                    r.setDataSource(context, uri)
-                    val text = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LYRICS)
-                    if (text != null && text.trim().isNotEmpty()) text.toByteArray(Charsets.UTF_8)
-                    else null
-                }
-            }
+            r.setDataSource(context, uri)
+            val text = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_LYRICS)
+            if (text != null && text.trim().isNotEmpty()) text.toByteArray(Charsets.UTF_8)
+            else null
         } catch (e: Exception) {
             null
+        } finally {
+            r.release()
         }
     }
 

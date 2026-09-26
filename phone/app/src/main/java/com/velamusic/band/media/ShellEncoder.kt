@@ -75,10 +75,10 @@ class ShellEncoder(
 
     /** 把 PCM 流写成带 RIFF/WAVE 头的文件，供 ffmpeg 识别。 */
     private fun buildWav(pcm: PcmSource): ByteArray {
-        val channels = pcm.channels.toByte()
+        val channels = pcm.channels
         val rate = pcm.sampleRate
-        val bytesPerSample = (pcm.bitDepth / 8).toByte()
-        val blockAlign = (channels * bytesPerSample).toByte()
+        val bytesPerSample = pcm.bitDepth / 8
+        val blockAlign = channels * bytesPerSample
 
         val body = ByteArrayOutputStream()
         val buf = ByteArray(32 * 1024)

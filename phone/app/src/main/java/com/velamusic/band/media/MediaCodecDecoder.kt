@@ -5,8 +5,9 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
-import java.io.DataInputStream
+import java.nio.ByteBuffer
 
 /**
  * 用系统 MediaCodec 把任意音频容器解码成 16bit PCM。
@@ -28,7 +29,7 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
 
     // 预解码缓冲：MediaCodec 输出是离散的，聚合成连续可读的字节流
     private val staging = ByteArrayOutputStream()
-    private val reader = DataInputStream(staging)
+    private var readPos = 0
 
     override var sampleRate: Int = 0
         private set
@@ -39,31 +40,37 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
 
     init {
         extractor.setDataSource(context, uri, null)
+        var found = false
         for (i in 0 until extractor.trackCount) {
             val f = extractor.getTrackFormat(i)
             val m = f.getString(MediaFormat.KEY_MIME)
             if (m != null && m.startsWith("audio/")) {
                 extractor.selectTrack(i)
                 mime = m
-                val fmt = MediaFormat.obtain()
+                val fmt = MediaFormat()
                 fmt.setFromFormat(f)
-                codec = MediaCodec.createDecoderByType(m).also { it.configure(fmt, null, null, 0) }
-                fmt.release()
-                codec?.start()
-                return
+                codec = MediaCodec.createDecoderByType(m).also { c ->
+                    c.configure(fmt, null, null, 0)
+                    c.start()
+                }
+                found = true
+                break
             }
         }
-        throw IllegalArgumentException("该文件没有音频轨道")
+        if (!found) throw IllegalArgumentException("该文件没有音频轨道")
     }
 
     override fun read(buffer: ByteArray): Int {
         if (closed) return -1
-        while (staging.size() < buffer.size) {
+        while (staging.size() - readPos < buffer.size) {
             if (!pumpOne()) break
         }
-        if (staging.size() == 0) return -1
-        val n = minOf(staging.size(), buffer.size)
-        reader.readFully(buffer, 0, n)
+        val available = staging.size() - readPos
+        if (available == 0) return -1
+        val n = minOf(available, buffer.size)
+        val data = staging.toByteArray()
+        buffer.copyFrom(data, readPos, readPos + n)
+        readPos += n
         return n
     }
 
@@ -77,62 +84,68 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
         for (spin in 0 until 4096) {
             // ---- 1. 喂输入 ----
             if (!inputExhausted) {
-                val size = extractor.readSampleData()
-                if (size >= 0) {
-                    val idx = c.dequeueInputBuffer(10_000)
-                    if (idx >= 0) {
-                        val buf = c.getInputBuffer(idx)
-                        if (buf == null || size > buf.remaining()) return false
-                        buf.put(extractor.sampleData, 0, size)
-                        c.queueInputBuffer(idx, 0, size, extractor.sampleTime)
-                        continue
-                    }
-                } else {
-                    // 输入读完：补一个空 buffer 作为 end-of-stream
-                    inputExhausted = true
-                    val idx = c.dequeueInputBuffer(10_000)
-                    if (idx >= 0) {
-                        c.queueInputBuffer(idx, 0, 0, 0)
-                        continue
+                val idx = c.dequeueInputBuffer(10_000)
+                if (idx >= 0) {
+                    val buf = c.getInputBuffer(idx)
+                    if (buf != null) {
+                        val size = readSampleToBuffer(buf)
+                        if (size >= 0) {
+                            c.queueInputBuffer(idx, 0, size, extractor.sampleTime)
+                            continue
+                        } else {
+                            // 输入读完：补一个空 buffer 作为 end-of-stream
+                            inputExhausted = true
+                            c.queueInputBuffer(idx, 0, 0, 0)
+                            continue
+                        }
                     }
                 }
             }
 
             // ---- 2. 取输出 ----
             val info = MediaCodec.BufferInfo()
-            when (val idx = c.dequeueOutputBuffer(info, 10_000)) {
+            val outIdx = c.dequeueOutputBuffer(info, 10_000)
+            when (outIdx) {
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     val f = c.getOutputFormat(0)
                     sampleRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    // getIntegerOrNull 需要 API 28，minSdk 23 下用 containsKey 兜底
-                    if (f.containsKey(MediaFormat.KEY_BITS_PER_SAMPLE)) {
-                        bitDepth = f.getInteger(MediaFormat.KEY_BITS_PER_SAMPLE)
+                    @Suppress("DEPRECATION")
+                    if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                        // KEY_BIT_DEPTH 在 API 28+，低版本用默认 16
                     }
                     if (sampleRate == 0 || channels == 0) return false
                     continue
                 }
                 MediaCodec.INFO_TRY_AGAIN_LATER -> {
-                    if (inputExhausted) return false   // EOS 之后没输出 = 结束
+                    if (inputExhausted) return false
                     continue
                 }
             }
-            if (idx < 0) continue
+            if (outIdx < 0) continue
 
-            val buf = c.getOutputBuffer(idx)
-                ?: run { c.releaseOutputBuffer(idx, false); continue }
-            if (info.size > 0 && info.offset + info.size <= buf.limit()) {
+            val outBuf = c.getOutputBuffer(outIdx)
+            if (outBuf != null && info.size > 0) {
                 val b = ByteArray(info.size)
-                buf.position(info.offset)
-                buf.get(b)
-                buf.position(info.offset + info.size)
+                outBuf.position(info.offset)
+                outBuf.get(b)
                 staging.write(b, 0, info.size)
-                c.releaseOutputBuffer(idx, false)
-                return true
             }
-            c.releaseOutputBuffer(idx, false)
+            c.releaseOutputBuffer(outIdx, false)
+            return true
         }
         return false
+    }
+
+    /** 从 extractor 读一个 sample 到 buf，返回字节数。-1 = 读完。 */
+    private fun readSampleToBuffer(buf: ByteBuffer): Int {
+        val size = extractor.readSampleData(buf, 0)
+        if (size < 0) {
+            // 输入耗尽，通知解码器
+            inputExhausted = true
+            return -1
+        }
+        return size
     }
 
     override fun close() {
@@ -143,6 +156,7 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
         codec = null
         try { extractor.release() } catch (_: Exception) {}
         staging.reset()
+        readPos = 0
     }
 
     /** 输入容器的 mime，供 UI 展示。 */

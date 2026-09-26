@@ -1,15 +1,16 @@
 package com.velamusic.band
 
 import android.content.Context
+import com.xiaomi.xms.wearable.BaseApi
+import com.xiaomi.xms.wearable.Status
 import com.xiaomi.xms.wearable.Wearable
 import com.xiaomi.xms.wearable.message.MessageApi
 import com.xiaomi.xms.wearable.message.OnMessageReceivedListener
 import com.xiaomi.xms.wearable.node.Node
 import com.xiaomi.xms.wearable.node.NodeApi
-import com.xiaomi.xms.wearable.tasks.Task
 import com.velamusic.band.data.Protocol
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -17,11 +18,14 @@ import java.util.concurrent.TimeoutException
 /**
  * 小米穿戴互联 SDK 的薄封装：设备发现 + 消息收发 + 请求/响应关联。
  *
+ * 基于 xms-wearable-lib（WatchSDK 社区版）的回调式 API，
+ * 内部转为 CompletableFuture 供上层使用。
+ *
  * 传输通道只有 MessageApi.sendMessage(nodeId, ByteArray) 一条，
  * 所以所有业务语义（握手、分片、确认）都编码在 JSON 帧里。
  *
- * 设计选择：导入流水线跑在后台线程，因此这里提供阻塞式调用
- * （见文件底部的 Task.awaitBlocking()），避免嵌套回调地狱。
+ * 设计选择：导入流水线跑在后台线程，因此 request() 提供阻塞式调用，
+ * 避免嵌套回调地狱。
  */
 class BandRepository(context: Context) {
 
@@ -46,28 +50,67 @@ class BandRepository(context: Context) {
 
     // ---------------- 设备 ----------------
 
-    fun discoverNodes(): Task<List<Node>> = nodeApi.connectedNodes
+    fun discoverNodes(): CompletableFuture<List<Node>> {
+        val fut = CompletableFuture<List<Node>>()
+        nodeApi.getConnectedNodes(object : BaseApi.Callback<List<Node>> {
+            override fun onSuccess(nodes: List<Node>) { fut.complete(nodes) }
+            override fun onFailure(status: Status) { fut.completeExceptionally(Exception(status.toString())) }
+        })
+        return fut
+    }
 
     /** 手环端快应用是否已安装。false 时引导用户先安装手环端。 */
-    fun isBandAppInstalled(node: Node): Task<Boolean> =
-        nodeApi.isWearAppInstalled(node.id)
+    fun isBandAppInstalled(node: Node): CompletableFuture<Boolean> {
+        val fut = CompletableFuture<Boolean>()
+        nodeApi.isWearAppInstalled(node.id, object : BaseApi.Callback<Boolean> {
+            override fun onSuccess(result: Boolean) { fut.complete(result) }
+            override fun onFailure(status: Status) { fut.completeExceptionally(Exception(status.toString())) }
+        })
+        return fut
+    }
 
     /** 主动拉起手环端 App，省掉用户手动翻找应用。 */
-    fun launchBandApp(node: Node): Task<Void> =
-        nodeApi.launchWearApp(node.id, "/pages/index")
+    fun launchBandApp(node: Node): CompletableFuture<Void> {
+        val fut = CompletableFuture<Void>()
+        nodeApi.launchWearApp(node.id, "/pages/index", BaseApi.Result { status ->
+            if (status != null) fut.completeExceptionally(Exception(status.toString()))
+            else fut.complete(null)
+        })
+        return fut
+    }
 
     // ---------------- 连接 ----------------
 
     /** 注册消息监听，必须在收消息之前调用。 */
-    fun attach(node: Node): Task<Void> = messageApi.addListener(node.id, listener)
+    fun attach(node: Node): CompletableFuture<Void> {
+        val fut = CompletableFuture<Void>()
+        messageApi.addListener(node.id, listener, BaseApi.Result { status ->
+            if (status != null) fut.completeExceptionally(Exception(status.toString()))
+            else fut.complete(null)
+        })
+        return fut
+    }
 
-    fun detach(node: Node): Task<Void> = messageApi.removeListener(node.id)
+    fun detach(node: Node): CompletableFuture<Void> {
+        val fut = CompletableFuture<Void>()
+        messageApi.removeListener(node.id, BaseApi.Result { status ->
+            if (status != null) fut.completeExceptionally(Exception(status.toString()))
+            else fut.complete(null)
+        })
+        return fut
+    }
 
     // ---------------- 发送 ----------------
 
     /** 单向发送，不关心响应。 */
-    fun fire(node: Node, msg: Any): Task<Void> =
-        messageApi.sendMessage(node.id, Protocol.encode(msg))
+    fun fire(node: Node, msg: Any): CompletableFuture<Void> {
+        val fut = CompletableFuture<Void>()
+        messageApi.sendMessage(node.id, Protocol.encode(msg), BaseApi.Result { status ->
+            if (status != null) fut.completeExceptionally(Exception(status.toString()))
+            else fut.complete(null)
+        })
+        return fut
+    }
 
     /**
      * 请求-响应。发出 [msg]，等待第一个 type == [expectType] 的帧。
@@ -77,7 +120,9 @@ class BandRepository(context: Context) {
         val fut = CompletableFuture<Any>()
         pending[expectType] = fut
         try {
-            messageApi.sendMessage(node.id, Protocol.encode(msg)).awaitBlocking(timeoutMs)
+            messageApi.sendMessage(node.id, Protocol.encode(msg), BaseApi.Result { status ->
+                if (status != null) fut.completeExceptionally(Exception(status.toString()))
+            })
             return fut.get(timeoutMs, TimeUnit.MILLISECONDS)
         } finally {
             pending.remove(expectType)
@@ -85,39 +130,10 @@ class BandRepository(context: Context) {
     }
 }
 
-// ==================== Task 阻塞助手 ====================
-
-/**
- * 把 SDK 的 Task 转成同步返回值。
- *
- * 只能用 addOnSuccessListener / addOnFailureListener 这两个方法，
- * 因为 xms-wearable-lib 未文档化 Task.wrap / result 等扩展 API。
- * 未回调的情况由超时兜底。
- */
-fun <T> Task<T>.awaitBlocking(timeoutMs: Long = 15_000L): T {
-    val latch = CountDownLatch(1)
-    val box = arrayOfNulls<Any>(1)
-    var error: Throwable? = null
-
-    addOnSuccessListener { r ->
-        box[0] = r
-        latch.countDown()
-    }
-    addOnFailureListener { e ->
-        error = e
-        latch.countDown()
-    }
-
-    if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) {
-        throw TimeoutException("Task 超时（${timeoutMs}ms）")
-    }
-    error?.let { throw it }
-    @Suppress("UNCHECKED_CAST")
-    return box[0] as T
-}
+// ==================== 工具函数 ====================
 
 /** 只取帧的 type 字段，用于分发。 */
-private fun BandRepository.typeOf(msg: Any): String = when (msg) {
+private fun typeOf(msg: Any): String = when (msg) {
     is Protocol.HelloAck -> Protocol.Msg.HELLO_ACK
     is Protocol.StorageInfoAck -> Protocol.Msg.STORAGE_INFO
     is Protocol.TrackMetaAck -> Protocol.Msg.TRACK_META_ACK

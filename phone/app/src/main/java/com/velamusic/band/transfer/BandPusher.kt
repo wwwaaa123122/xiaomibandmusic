@@ -2,24 +2,25 @@ package com.velamusic.band.transfer
 
 import com.xiaomi.xms.wearable.node.Node
 import com.velamusic.band.BandRepository
-import com.velamusic.band.data.ChunkAck
-import com.velamusic.band.data.Chunk
-import com.velamusic.band.data.DeleteAll
-import com.velamusic.band.data.DeleteAllAck
-import com.velamusic.band.data.DeleteTrack
-import com.velamusic.band.data.DeleteTrackAck
-import com.velamusic.band.data.Hello
-import com.velamusic.band.data.HelloAck
-import com.velamusic.band.data.Msg
-import com.velamusic.band.data.PlaylistPush
-import com.velamusic.band.data.PlaylistPushAck
-import com.velamusic.band.data.StorageInfo
-import com.velamusic.band.data.StorageInfoAck
+import com.velamusic.band.data.Protocol.ChunkAck
+import com.velamusic.band.data.Protocol.Chunk
+import com.velamusic.band.transfer.Chunker.ChunkRef
+import com.velamusic.band.data.Protocol.DeleteAll
+import com.velamusic.band.data.Protocol.DeleteAllAck
+import com.velamusic.band.data.Protocol.DeleteTrack
+import com.velamusic.band.data.Protocol.DeleteTrackAck
+import com.velamusic.band.data.Protocol.Hello
+import com.velamusic.band.data.Protocol.HelloAck
+import com.velamusic.band.data.Protocol.Msg
+import com.velamusic.band.data.Protocol.PlaylistPush
+import com.velamusic.band.data.Protocol.PlaylistPushAck
+import com.velamusic.band.data.Protocol.StorageInfo
+import com.velamusic.band.data.Protocol.StorageInfoAck
 import com.velamusic.band.data.Track
-import com.velamusic.band.data.TrackDone
-import com.velamusic.band.data.TrackDoneAck
-import com.velamusic.band.data.TrackMeta
-import com.velamusic.band.data.TrackMetaAck
+import com.velamusic.band.data.Protocol.TrackDone
+import com.velamusic.band.data.Protocol.TrackDoneAck
+import com.velamusic.band.data.Protocol.TrackMeta
+import com.velamusic.band.data.Protocol.TrackMetaAck
 import java.io.File
 import java.io.IOException
 
@@ -174,7 +175,7 @@ class BandPusher(private val repo: BandRepository, private val node: Node) {
     }
 
     /** 带重发的 chunk 发送。超时/失败/未知曲目都重试。 */
-    private fun sendChunkOrFail(c: ChunkRef): ChunkAck {
+    private fun sendChunkOrFail(c: ChunkRef): ChunkAckAck {
         var last: ChunkAck? = null
         for (attempt in 1..Protocol.CHUNK_MAX_RETRY) {
             val msg = Chunk(

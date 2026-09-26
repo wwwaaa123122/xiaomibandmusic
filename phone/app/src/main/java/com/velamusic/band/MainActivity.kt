@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         result.data?.data?.let { addPicked(listOf(it)) }
         ?: result.data?.clipData?.let { clip ->
-            addPicked((0 until clip.count).map { clip.getUri(it) })
+            addPicked((0 until clip.itemCount).map { clip.getUri(it) })
         }
     }
 
@@ -91,22 +91,26 @@ class MainActivity : AppCompatActivity() {
 
     private fun connect() {
         b.tvDevice.text = "检测中…"
-        repo.discoverNodes().addOnSuccessListener { nodes ->
-            val n = nodes.firstOrNull() ?: return@addOnSuccessListener
+        repo.discoverNodes().callback(
+            onSuccess = { nodes ->
+            val n = nodes.firstOrNull() ?: return@callback
             node = n
             setDevice(n.name.ifEmpty { n.id }, R.color.ok)
             log("发现设备：${n.name}（${n.id}）")
             checkBandApp(n)
-        }.addOnFailureListener { e ->
+            },
+            onFailure = { e ->
             setDevice("未检测到小米手环", R.color.danger)
             b.tvStorage.text = "请先在「小米运动健康」里确认手环已配对"
             log("发现设备失败：${e.message}")
-        }
+            }
+        )
     }
 
     /** 手环端快应用必须先装好，否则 interconnect 没有对端。 */
     private fun checkBandApp(n: Node) {
-        repo.isBandAppInstalled(n).addOnSuccessListener { installed ->
+        repo.isBandAppInstalled(n).callback(
+            onSuccess = { installed ->
             if (installed) {
                 log("手环端 App 已安装")
                 attachAndHandshake(n)
@@ -114,11 +118,14 @@ class MainActivity : AppCompatActivity() {
                 setDevice("${n.name}（未装手环端）", R.color.danger)
                 b.tvStorage.text = "请先在小米应用商店安装 VelaMusic 手环版"
             }
-        }.addOnFailureListener { e -> log("检查手环端失败：${e.message}") }
+            },
+            onFailure = { e -> log("检查手环端失败：${e.message}") }
+        )
     }
 
     private fun attachAndHandshake(n: Node) {
-        repo.attach(n).addOnSuccessListener {
+        repo.attach(n).callback(
+            onSuccess = {
             log("消息通道已建立")
             try {
                 val p = BandPusher(repo, n)
@@ -126,7 +133,7 @@ class MainActivity : AppCompatActivity() {
                 val info = p.handshake()
                 if (info.error != null) {
                     b.tvStorage.text = "握手失败：${info.error}"
-                    return@addOnSuccessListener
+                    return@callback
                 }
                 info.storage?.let { s ->
                     b.tvStorage.text = "可用 ${fmt(s.actualAvailable)} / 总 ${fmt(s.totalStorage)}"
@@ -135,9 +142,11 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 log("握手失败：${e.message}")
             }
-        }.addOnFailureListener { e ->
+            },
+            onFailure = { e ->
             log("注册消息监听失败：${e.message}")
-        }
+            }
+        )
     }
 
     // ---------------- 选歌 ----------------
@@ -172,7 +181,7 @@ class MainActivity : AppCompatActivity() {
             if (c.moveToFirst()) {
                 idx(c, OpenableColumns.DISPLAY_NAME)?.let { name = c.getString(it) ?: "" }
                 idx(c, OpenableColumns.SIZE)?.let { if (!c.isNull(it)) size = c.getLong(it) }
-                idx(c, OpenableColumns.MIME_TYPE)?.let { mime = c.getString(it) ?: "" }
+                mime = contentResolver.getType(uri) ?: ""
             }
         }
         if (name.isEmpty()) name = uri.lastPathSegment ?: "未知文件"
