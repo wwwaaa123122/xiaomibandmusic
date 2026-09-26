@@ -87,23 +87,20 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
                     val buf = c.getInputBuffer(idx)
                     if (buf != null) {
                         val sz = readSampleToBuffer(buf)
-                        val mc = c  // 显式 MediaCodec 类型
+                        // queueInputBuffer 的签名是 (index, offset, size, presentationTimeUs, flags)
+                        // —— 第五个参数 flags 不能省，漏掉会被 Kotlin 报 "No value passed for parameter 'p4'"。
                         if (sz >= 0) {
                             val pts: Long = extractor.sampleTime
-                            mc.queueInputBuffer(
-                                idx,
-                                0,
-                                sz,
-                                pts
-                            )
+                            c.queueInputBuffer(idx, 0, sz, pts, 0)
+                            // 关键：readSampleData 之后必须 advance，否则下一轮读到同一个 sample，
+                            // 输入永不耗尽 —— 解码循环会一直重喂同一帧。
+                            extractor.advance()
                             continue
                         } else {
                             inputExhausted = true
-                            mc.queueInputBuffer(
-                                idx,
-                                0,
-                                0,
-                                0L
+                            c.queueInputBuffer(
+                                idx, 0, 0, 0L,
+                                MediaCodec.BUFFER_FLAG_END_OF_STREAM
                             )
                             continue
                         }
@@ -116,13 +113,12 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
             val outIdx = c.dequeueOutputBuffer(info, 10_000)
             when (outIdx) {
                 MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    val f = c.getOutputFormat(0)
+                    // 无参 getOutputFormat() 是「当前输出格式」，带 index 的重载已废弃。
+                    val f = c.outputFormat
                     sampleRate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                     channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                    @Suppress("DEPRECATION")
-                    if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                        // KEY_BIT_DEPTH 在 API 28+，低版本用默认 16
-                    }
+                    // 位深由 PcmSource 固定为 16 —— MediaFormat 的 KEY_BIT_DEPTH 只在
+                    // API 28+ 且仅对部分解码器有效，不依赖它。
                     if (sampleRate == 0 || channels == 0) return false
                     continue
                 }
@@ -140,7 +136,9 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
                 outBuf.get(b)
                 staging.write(b, 0, info.size)
             }
+            val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
             c.releaseOutputBuffer(outIdx, false)
+            if (eos) return false
             return true
         }
         return false

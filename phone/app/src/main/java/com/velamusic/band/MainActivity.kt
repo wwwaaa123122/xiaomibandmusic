@@ -73,11 +73,9 @@ class MainActivity : AppCompatActivity() {
             val cd = intent.getClipData() ?: return@registerForActivityResult
             val uris = ArrayList<Uri>()
             for (i in 0 until cd.itemCount) {
-                val item = cd.getItem(i)
-                if (item != null) {
-                    val u = item.uri
-                    if (u != null) uris.add(u)
-                }
+                // ClipData 的取值方法是 getItemAt(i)，不是 getItem(i)。
+                val u = cd.getItemAt(i).uri
+                if (u != null) uris.add(u)
             }
             addPicked(uris)
     }

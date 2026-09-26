@@ -142,7 +142,7 @@ object MusicConverter {
                 for (i in 0 until ex.trackCount) {
                     val f = ex.getTrackFormat(i)
                     if (f.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
-                        f.getLong(MediaFormat.KEY_DURATION)?.let { best = maxOf(best, it / 1000) }
+                        f.getLong(MediaFormat.KEY_DURATION).let { best = maxOf(best, it / 1000) }
                         if (mime.isEmpty()) f.getString(MediaFormat.KEY_MIME)?.let { mime = it }
                     }
                 }
