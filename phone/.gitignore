@@ -1,0 +1,9 @@
+.gradle/
+build/
+local.properties
+*.iml
+.DS_Store
+# xms-wearable-lib.aar 需从官方 demo 获取，不入库
+app/libs/*.aar
+# 编码器 native 库由本地编译产出
+app/src/main/jniLibs/

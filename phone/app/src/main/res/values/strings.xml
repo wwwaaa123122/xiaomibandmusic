@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Vela音乐</string>
+    <string name="status">状态</string>
+    <string name="pick_tracks">选择音乐</string>
+    <string name="push">开始导入</string>
+    <string name="cancel">取消</string>
+    <string name="clear_all">清空手环曲库</string>
+    <string name="lyric_mode_same">同名 .lrc</string>
+    <string name="lyric_mode_embedded">读取内嵌歌词</string>
+    <string name="lyric_mode_none">不带歌词</string>
+</resources>

@@ -1,0 +1,29 @@
+# 编辑器
+.idea/
+.vscode/
+*.iml
+
+# Android
+phone/.gradle/
+phone/build/
+phone/app/build/
+phone/local.properties
+phone/app/libs/*.aar
+
+# Node
+node_modules/
+
+# 签名私钥（绝不入库）
+*.p12
+*.keystore
+*.jks
+*.pem
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 工作区临时文件（非项目内容）
+agents.md
+toggle-vela-skill.sh
+vela-quickapp-dev (3).zip

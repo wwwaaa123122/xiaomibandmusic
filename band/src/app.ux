@@ -1,0 +1,13 @@
+<script>
+import Config from './common/utils/config.js'
+
+export default {
+  onCreate() {
+    // 应用创建：仅打印版本，保持轻量
+    console.log('[VelaMusic] app created, package=' + Config.PACKAGE)
+  },
+  onDestroy() {
+    console.log('[VelaMusic] app destroyed')
+  }
+}
+</script>

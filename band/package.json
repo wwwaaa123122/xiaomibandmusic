@@ -1,0 +1,24 @@
+{
+  "name": "velamusic-band",
+  "version": "1.0.0",
+  "description": "Vela 手环端快应用：离线音乐播放 + 滚动歌词",
+  "private": true,
+  "scripts": {
+    "start": "aiot server --watch --open-nuttx",
+    "build": "aiot build",
+    "release": "aiot release",
+    "watch": "aiot watch --open-nuttx",
+    "lint": "eslint --format codeframe --fix --ext .ux,.js src/",
+    "test": "node test/run.mjs",
+    "lint:ci": "eslint --format codeframe --ext .ux,.js src/",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "^2.0.5",
+    "eslint": "^6.8.0",
+    "eslint-plugin-ux": "^0.0.4"
+  },
+  "engines": {
+    "node": ">=8.10"
+  }
+}

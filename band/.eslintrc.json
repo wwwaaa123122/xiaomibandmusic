@@ -1,0 +1,9 @@
+{
+  "root": true,
+  "parser": "babel-eslint",
+  "plugins": ["ux"],
+  "extends": ["plugin:ux/base"],
+  "rules": {
+    "no-unused-vars": ["warn", { "varsIgnorePattern": "^_" }]
+  }
+}
