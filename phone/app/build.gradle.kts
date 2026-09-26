@@ -5,13 +5,13 @@ plugins {
 
 android {
     namespace = "com.velamusic.band"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         // 必须与手环端 manifest.json 的 package 完全一致，interconnect 才能握手
         applicationId = "com.velamusic.band"
         minSdk = 24
-        targetSdk = 34
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
     }
