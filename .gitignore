@@ -13,11 +13,28 @@ phone/app/libs/*.aar
 # Node
 node_modules/
 
-# 签名私钥（绝不入库）
+# 签名材料
+#
+# 默认不入库，但本项目必须例外 —— 见下。
+#
+# 小米运动健康的互联服务用 SHA-1(cert DER) 做指纹校验：
+# 手机端 APK 的签名证书必须与手环端快应用的签名证书**完全相同**，
+# 否则 requestPermission 直接返回 RESULT_SIGNATURE_VERIFY_FAILED，
+# 应用根本不会出现在「设备 → 授权管理」列表里。
+#
+# 所以这两份材料必须随仓库走，让两端始终用同一个证书：
+#   band/sign/{private,certificate}.pem   ← aiot-toolkit 打包手环端时读取
+#   phone/keystore/velamusic.jks          ← CI 打包手机端 APK 时读取
+#
+# 这不是 Play 商店发布密钥，不含任何能访问小米服务的凭据；
+# 它只是「手机端 ↔ 手环端」的配对指纹。详见 band/sign/README.md。
 *.p12
 *.keystore
 *.jks
 *.pem
+!band/sign/private.pem
+!band/sign/certificate.pem
+!phone/keystore/velamusic.jks
 
 # 系统
 .DS_Store

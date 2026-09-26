@@ -1,51 +1,63 @@
-# 签名材料
+# 手环端签名材料
 
-手环端快应用与手机端 Android App 必须**共用同一签名**，
-否则 `@system.interconnect` 通道无法建立（官方硬性要求）。
+**`private.pem` + `certificate.pem` 已在仓库里，直接可用。**
+用 aiot-toolkit 打包时会自动找到它们，不需要额外操作。
+
+## 为什么两端必须共用同一签名
+
+小米运动健康在**每一个**互联调用前做指纹校验（反编译
+`com.mi.health` 的 `WearableXmsService` 可见）：
+
+```java
+Signature[] s = pm.getPackageInfo(callingPackage, 64).signatures;
+byte[] cur = MessageDigest.getInstance("SHA1").digest(s[0].toByteArray());
+
+WatchAppItemEntity db = repo.getWatchApp(callingPackage, deviceId);
+if (db == null)                  return -2;   // RESULT_PACKAGE_NOT_INSTALLED
+if (Arrays.equals(db.fingerprint, cur)) return 1;   // ✅
+return -1;                          // RESULT_SIGNATURE_VERIFY_FAILED
+```
+
+- `db.fingerprint` 是**手环端已安装应用**的证书 SHA-1（安装时写入）
+- `cur` 是**手机端调用方 APK** 的证书 SHA-1
+
+两边必须相等，否则 `requestPermission` 直接返回失败 —— 应用根本不会
+出现在「设备 → 授权管理」列表里。这不是「没注册事件」，是注册请求被
+指纹校验拦在了门外。
+
+## 当前指纹（两端一致）
+
+```
+SHA1(cert DER) = 7e1cf44e99e7ca52223a81eba07a6c97d721bde6
+```
 
 ## 目录约定
 
-```
-sign/
-├── debug/
-│   ├── certificate.pem    # 证书
-│   └── private.pem        # 私钥
-└── release/
-    ├── certificate.pem
-    └── private.pem
-```
+aiot-toolkit 的 `SignUtil.getProjectSignConfig()` 按这个顺序找证书：
 
-## 生成方式
+| 模式 | 查找顺序 |
+|---|---|
+| `aiot build` (dev) | `sign/debug/` → `sign/` → 工具链内置默认证书 |
+| `aiot release` | `sign/release/` → `sign/` |
 
-### 方式一：小米官方在线签名工具（推荐）
+我们把文件直接放在 `sign/` 根下，所以 **dev 和 release 都会用到**。
 
-打开 https://cdn.hybrid.xiaomi.com/aiot-ide/signature-generate-tool/v2/index.html ，
-上传你手机端 Android App 的 `.p12` 文件并输入密码，下载生成的
-`certificate.pem` 和 `private.pem`。
+- `private.pem` 需要是 PKCS#1 格式（`-----BEGIN RSA PRIVATE KEY-----`）
+- 不要放 `sign/debug/` 或 `sign/release/`，否则 dev/release 行为不一致
 
-### 方式二：从已有 JKS 转换
+## 手机端
+
+手机端必须满足：
+
+1. `applicationId` == 本应用 `manifest.json` 的 `package` == `com.velamusic.band`
+2. 用同一张证书签名 → 见 `phone/keystore/velamusic.jks`
+
+## 换密钥
 
 ```sh
-# 1) jks -> p12
-keytool -importkeystore \
-  -srckeystore keystore.jks -srcstoretype JKS \
-  -destkeystore keystore.p12 -deststoretype PKCS12
-
-# 2) p12 -> pem
-openssl pkcs12 -info -in keystore.p12 -nocerts -nodes \
-  -out private.pem
-openssl pkcs12 -info -in keystore.p12 -clcerts -nokeys \
-  -out certificate.pem
+./tools/gen-signing-keys.sh
 ```
 
-然后把 `certificate.pem` / `private.pem` 分别放到 `debug/` 和 `release/`。
-
-## 手机端必须同步
-
-手机端 App 的 `applicationId` 必须等于本应用 `manifest.json` 的 `package`：
-
-```
-com.velamusic.band
-```
-
-并且使用**同一个签名文件**打包。
+两端一起重建。**换完必须把手环端应用重新安装到手环上** ——
+指纹是随安装写进小米运动健康的 `watch_app_item` 表的，
+旧的指纹不会自动失效。

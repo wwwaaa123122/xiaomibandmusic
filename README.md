@@ -121,7 +121,7 @@ cd band && npm test        # E2E（37 项）
 
 详细配置见 [`docs/BUILD.md`](docs/BUILD.md) 的「CI」一节。
 
-## 签名要求（关键）
+## 签名要求（关键，最容易踩的坑）
 
 两端**必须共用同一签名**，且：
 
@@ -129,8 +129,28 @@ cd band && npm test        # E2E（37 项）
 手机端 applicationId = 手环端 manifest.package = com.velamusic.band
 ```
 
-否则 interconnect 通道握不上手，且**不会报明确错误**。
-签名生成见 [`band/sign/README.md`](band/sign/README.md)。
+**为什么是硬要求：** 小米运动健康在互联服务的每一个调用前做指纹校验 ——
+取调用方 APK 签名证书算 `SHA-1(cert DER)`，跟手环端已安装应用的证书指纹比对。
+不一致直接返回 `RESULT_SIGNATURE_VERIFY_FAILED`，
+应用**根本不会出现在「设备 → 授权管理」列表里**，而且没有明确报错。
+
+Android 默认的 `androiddebugkey` 跟手环端证书对不上，所以手机端必须显式
+指定 keystore（`phone/app/build.gradle.kts` 里 debug/release 都绑定了 `velamusic`）。
+
+**签名材料已随仓库提交，开箱即用：**
+
+| 文件 | 用途 |
+|---|---|
+| `band/sign/{private,certificate}.pem` | aiot-toolkit 打包手环端 |
+| `phone/keystore/velamusic.jks` | CI 打包手机端 APK |
+
+两端指纹一致：`SHA1=7e1cf44e99e7ca52223a81eba07a6c97d721bde6`。
+
+⚠️ 换钥匙后必须**把手环端应用重新安装到手环**（指纹是随安装写入小米
+运动健康的 `watch_app_item` 表的，旧指纹不会自动失效）。
+重新生成用 `./tools/gen-signing-keys.sh`，详见
+[`band/sign/README.md`](band/sign/README.md) 和
+[`phone/keystore/README.md`](phone/keystore/README.md)。
 
 ## 验证状态
 
@@ -139,7 +159,9 @@ cd band && npm test        # E2E（37 项）
 | 手环端导入协议 | ✅ 37 项 E2E 模拟测试全部通过（mock 环境） |
 | LRC 解析器 | ✅ 独立测试通过（offset / 多时间戳 / 边界） |
 | 协议双侧一致性 | ✅ 帧表逐字段对照 [`docs/PROTOCOL.md`](docs/PROTOCOL.md) |
-| 手机端 Kotlin 代码 | ⚠️ 未编译（本环境无 Android SDK） |
+| 手机端 Kotlin 代码 | ✅ 编译通过（kotlinc 对 android-35 + 官方 AAR，0 error / 0 warning） |
+| 手机端 APK 打包 | ✅ CI 构建通过，签名指纹与手环端一致 |
+| 小米运动健康授权列表 | ✅ 已满足指纹校验前提（见上一节） |
 | 真机双向联调 | ⚠️ 未执行（无手环硬件） |
 | MP3 编码器 native 库 | ⚠️ 未编译（无 Android NDK） |
 

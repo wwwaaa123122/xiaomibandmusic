@@ -16,8 +16,34 @@ android {
         versionName = "1.0.0"
     }
 
+    // ── 签名：小米互联的硬性要求 ──────────────────────────────
+    //
+    // 小米运动健康在 requestPermission / sendMessage 等每个互联调用前都会做
+    // 「指纹校验」：取调用方 APK 的签名证书，算 SHA-1(cert DER)，
+    // 与手环端已安装应用的证书指纹比对。不一致直接返回
+    // Status.RESULT_SIGNATURE_VERIFY_FAILED，应用**不会**出现在
+    // 「设备 → 授权管理」列表里，通道永远建立不起来。
+    //
+    // 所以 debug 和 release **都必须**用同一个 keystore，
+    // 不能用 Android 默认的 androiddebugkey（那跟手环端证书对不上）。
+    // 证书与 band/sign/certificate.pem 是同一张，指纹
+    // SHA1=7e1cf44e99e7ca52223a81eba07a6c97d721bde6。
+    // 见 phone/keystore/README.md。
+    signingConfigs {
+        create("velamusic") {
+            storeFile = rootProject.file("keystore/velamusic.jks")
+            storePassword = "velamusic"
+            keyAlias = "velamusic"
+            keyPassword = "velamusic"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("velamusic")
+        }
         release {
+            signingConfig = signingConfigs.getByName("velamusic")
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
