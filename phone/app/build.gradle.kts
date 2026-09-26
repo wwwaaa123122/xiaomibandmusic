@@ -10,7 +10,7 @@ android {
     defaultConfig {
         // 必须与手环端 manifest.json 的 package 完全一致，interconnect 才能握手
         applicationId = "com.velamusic.band"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"

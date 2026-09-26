@@ -2,7 +2,7 @@ import fs from 'fs'
 import { fileURLToPath } from 'url'
 // 用 import.meta.url 做基准，从任何 cwd 运行都能找到源码里的内置资源
 const RES = new URL('../../src/common/music/', import.meta.url)
-import interconnect, { __bus as bus } from '@sys/interconnect'
+import interconnect, { __bus as bus } from '#sys/interconnect'
 import * as F from './band/common/utils/fileApi.js'
 import { fetchDeviceInfo } from './band/common/utils/storageInfo.js'
 import { loadPlaylist } from './band/common/utils/tracks.js'

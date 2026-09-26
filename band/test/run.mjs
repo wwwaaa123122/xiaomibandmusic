@@ -28,8 +28,8 @@ fs.mkdirSync(path.join(DST, 'utils'), { recursive: true })
 for (const f of fs.readdirSync(path.join(SRC, 'utils'))) {
   if (!f.endsWith('.js')) continue
   let s = fs.readFileSync(path.join(SRC, 'utils', f), 'utf8')
-  // @system.file -> @sys/file，指向 mock 目录下的内存实现
-  s = s.replace(/'@system\.([a-z]+)'/g, "'@sys/$1'")
+  // @system.file -> #sys/file，通过 package.json imports 映射到 mock/shims/
+  s = s.replace(/'@system\.([a-z]+)'/g, "'#sys/$1'")
   fs.writeFileSync(path.join(DST, 'utils', f), s)
 }
 
