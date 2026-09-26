@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         result.data?.data?.let { addPicked(listOf(it)) }
         ?: result.data?.clipData?.let { clip ->
-            addPicked((0 until clip.itemCount).map { clip.getUri(it) })
+            addPicked((0 until clip.itemCount).map { clip.getItem(it).uri })
         }
     }
 

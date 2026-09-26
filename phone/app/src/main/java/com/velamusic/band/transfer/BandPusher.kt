@@ -2,6 +2,7 @@ package com.velamusic.band.transfer
 
 import com.xiaomi.xms.wearable.node.Node
 import com.velamusic.band.BandRepository
+import com.velamusic.band.data.Protocol
 import com.velamusic.band.data.Protocol.ChunkAck
 import com.velamusic.band.data.Protocol.Chunk
 import com.velamusic.band.transfer.Chunker.ChunkRef
@@ -175,7 +176,7 @@ class BandPusher(private val repo: BandRepository, private val node: Node) {
     }
 
     /** 带重发的 chunk 发送。超时/失败/未知曲目都重试。 */
-    private fun sendChunkOrFail(c: ChunkRef): ChunkAckAck {
+    private fun sendChunkOrFail(c: ChunkRef): ChunkAck {
         var last: ChunkAck? = null
         for (attempt in 1..Protocol.CHUNK_MAX_RETRY) {
             val msg = Chunk(

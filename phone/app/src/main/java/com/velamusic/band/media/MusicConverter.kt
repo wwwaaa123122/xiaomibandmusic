@@ -104,7 +104,8 @@ object MusicConverter {
         context.contentResolver.query(uri, null, null, null, null)?.use { c ->
             if (c.moveToFirst()) {
                 mime = context.contentResolver.getType(uri) ?: ""
-                name = idx(c, OpenableColumns.DISPLAY_NAME)?.let { c.getString(it) } ?: ""
+                val ni = idx(c, OpenableColumns.DISPLAY_NAME)
+                if (ni != null) name = c.getString(ni) ?: ""
                 val sz = idx(c, OpenableColumns.SIZE)
                 if (sz != null && !c.isNull(sz)) size = c.getLong(sz)
             }
@@ -117,25 +118,16 @@ object MusicConverter {
 
         // MediaMetadataRetriever 能同时给 ID3 标签和时长
         try {
-            {
-                val r = MediaMetadataRetriever()
-                try {
-                    r.setDataSource(context, uri)
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.let { if (it.isNotBlank()) title = it }
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.let { if (it.isNotBlank()) artist = it }
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.let { if (it.isNotBlank()) album = it }
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()?.let { durationMs = it }
-                    if (mime.isEmpty()) r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.let { mime = it }
-                } finally {
-                    r.release()
-                } else {
-                MediaMetadataRetriever().use { r ->
-                    r.setDataSource(context, uri)
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.let { if (it.isNotBlank()) title = it }
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.let { if (it.isNotBlank()) artist = it }
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.let { if (it.isNotBlank()) album = it }
-                    r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()?.let { durationMs = it }
-                }
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(context, uri)
+                r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.let { if (it.isNotBlank()) title = it }
+                r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.let { if (it.isNotBlank()) artist = it }
+                r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.let { if (it.isNotBlank()) album = it }
+                r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLong()?.let { durationMs = it }
+                if (mime.isEmpty()) r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_MIMETYPE)?.let { mime = it }
+            } finally {
+                r.release()
             }
         } catch (_: Exception) {
             // 取不到标签不致命，用文件名兜底
@@ -143,7 +135,7 @@ object MusicConverter {
 
         // 时长取不到就退回到 MediaExtractor
         if (durationMs <= 0) {
-            durationMs = probeDuration(uri) {
+            durationMs = probeDuration {
                 val ex = MediaExtractor()
                 ex.setDataSource(context, uri, null)
                 var best = 0L
@@ -165,7 +157,7 @@ object MusicConverter {
     private fun idx(c: android.database.Cursor, col: String): Int? =
         try { c.getColumnIndex(col) } catch (_: Exception) { -1 }.let { if (it < 0) null else it }
 
-    private inline fun probeDuration(uri: Uri, block: () -> Long): Long =
+    private inline fun probeDuration(block: () -> Long): Long =
         try { block() } catch (_: Exception) { 0L }
 
     private fun copyFile(context: Context, uri: Uri, dest: File) {

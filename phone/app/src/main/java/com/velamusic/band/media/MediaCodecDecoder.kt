@@ -47,10 +47,8 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
             if (m != null && m.startsWith("audio/")) {
                 extractor.selectTrack(i)
                 mime = m
-                val fmt = MediaFormat()
-                fmt.setFromFormat(f)
                 codec = MediaCodec.createDecoderByType(m).also { c ->
-                    c.configure(fmt, null, null, 0)
+                    c.configure(f, null, null, 0)
                     c.start()
                 }
                 found = true
@@ -69,7 +67,7 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
         if (available == 0) return -1
         val n = minOf(available, buffer.size)
         val data = staging.toByteArray()
-        buffer.copyFrom(data, readPos, readPos + n)
+        System.arraycopy(data, readPos, buffer, 0, n)
         readPos += n
         return n
     }
