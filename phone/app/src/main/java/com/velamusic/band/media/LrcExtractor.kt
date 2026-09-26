@@ -26,6 +26,7 @@ object LrcExtractor {
 
     /** 遍历上限。命中即返回，正常音乐目录远用不到。 */
     private const val MAX_VISITED = 2000
+    private const val KEY_LYRICS = "lyrics"
 
     enum class Mode { SAME_FILE, EMBEDDED, NONE }
 
@@ -35,7 +36,7 @@ object LrcExtractor {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(context, uri)
-            val text = r.extractMetadata("lyrics")
+            val text = r.extractMetadata(KEY_LYRICS)
             if (text != null && text.trim().isNotEmpty()) text.toByteArray(Charsets.UTF_8)
             else null
         } catch (e: Exception) {

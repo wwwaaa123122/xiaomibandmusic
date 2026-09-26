@@ -5,7 +5,7 @@ import com.velamusic.band.BandRepository
 import com.velamusic.band.data.Protocol
 import com.velamusic.band.data.Protocol.ChunkAck
 import com.velamusic.band.data.Protocol.Chunk
-import com.velamusic.band.transfer.Chunker.ChunkRef
+import com.velamusic.band.transfer.ChunkRef
 import com.velamusic.band.data.Protocol.DeleteAll
 import com.velamusic.band.data.Protocol.DeleteAllAck
 import com.velamusic.band.data.Protocol.DeleteTrack
@@ -73,7 +73,7 @@ class BandPusher(private val repo: BandRepository, private val node: Node) {
 
     /** 单独查一次空间（导入前 / 批量开始前调用）。 */
     fun queryStorage(): StorageInfo? {
-        val ack = repo.request(node, com.velamusic.band.data.StorageQuery(),
+        val ack = repo.request(node, StorageQuery(),
             Msg.STORAGE_INFO, Protocol.HANDSHAKE_TIMEOUT_MS) as StorageInfoAck
         if (ack.error != null) throw IOException("手环返回错误: ${ack.error}")
         return ack.storage ?: throw IOException("手环未返回存储信息")
