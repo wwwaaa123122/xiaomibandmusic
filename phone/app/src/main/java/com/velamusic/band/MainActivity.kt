@@ -68,14 +68,18 @@ class MainActivity : AppCompatActivity() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
-        result.data?.data?.let { addPicked(listOf(it)) }
-        ?: result.data?.clipData?.let { cd ->
+        val intent = result.data ?: return@registerForActivityResult
+            intent.data?.let { addPicked(listOf(it)); return@registerForActivityResult }
+            val cd = intent.getClipData() ?: return@registerForActivityResult
             val uris = ArrayList<Uri>()
             for (i in 0 until cd.itemCount) {
-                cd.getItem(i)?.uri?.let { uris.add(it) }
+                val item = cd.getItem(i)
+                if (item != null) {
+                    val u = item.uri
+                    if (u != null) uris.add(u)
+                }
             }
             addPicked(uris)
-        }
     }
 
     private val treeLauncher = registerForActivityResult(

@@ -36,7 +36,8 @@ object LrcExtractor {
         val r = MediaMetadataRetriever()
         return try {
             r.setDataSource(context, uri)
-            val text = r.extractMetadata(KEY_LYRICS as String)
+            @Suppress("DEPRECATION")
+            val text: String? = r.extractMetadata(KEY_LYRICS)
             if (text != null && text.trim().isNotEmpty()) text.toByteArray(Charsets.UTF_8)
             else null
         } catch (e: Exception) {
