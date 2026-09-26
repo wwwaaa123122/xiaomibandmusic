@@ -47,16 +47,18 @@ cd band && npm run check
 > ⚠️ 这两个签名必须与手机端 App 使用**同一证书**，
 > 否则 `@system.interconnect` 无法握手。见 [`../band/sign/README.md`](../band/sign/README.md)。
 
-### 互联 SDK 的三种来源
+### 互联 SDK 的四种来源
 
 `xms-wearable-lib.aar` 不在 Maven 上，本仓库也未提交（在 `.gitignore` 里）。
 `phone` job 按优先级尝试：
 
 1. `phone/app/libs/xms-wearable-lib.aar` 已在仓库中（**私有仓库推荐**）
 2. 本仓库最新 GitHub Release 中的同名资源（**公开仓库推荐**）
-3. 仓库变量 `DEMO_ZIP_URL` 指向的官方 demo 压缩包
+3. 从 [A5245/WatchSDK](https://github.com/A5245/WatchSDK) 源码构建
+   （该仓库开源了 `com.xiaomi.xms.wearable` 的完整实现）
+4. 仓库变量 `DEMO_ZIP_URL` 指向的官方 demo 压缩包
 
-三者都没有时 job 会失败，并在 **Summary** 里给出具体操作指引。
+四者都没有时 job 会失败，并在 **Summary** 里给出具体操作指引。
 
 ### Gradle wrapper
 

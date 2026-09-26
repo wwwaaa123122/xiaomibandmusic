@@ -17,7 +17,7 @@ function call(api, params) {
   return new Promise(function (resolve, reject) {
     var o = {}
     for (var k in params) {
-      if (params.hasOwnProperty(k)) o[k] = params[k]
+      if (Object.prototype.hasOwnProperty.call(params, k)) o[k] = params[k]
     }
     o.success = function (d) { resolve(d) }
     o.fail = function (d, code) { reject({ data: d, code: code }) }

@@ -15,6 +15,21 @@
       phone/app/libs/xms-wearable-lib.aar
    ```
 
+## 备选：从源码构建
+
+若拿不到 AAR，可以从开源仓库 [A5245/WatchSDK](https://github.com/A5245/WatchSDK)
+获取 `com.xiaomi.xms.wearable` 的完整源码并自行构建：
+
+```sh
+git clone https://github.com/A5245/WatchSDK.git
+cd WatchSDK/WatchDemo
+./gradlew :SDK:assembleRelease
+cp SDK/build/outputs/aar/SDK-release.aar    phone/app/libs/xms-wearable-lib.aar
+```
+
+> ⚠️ 该仓库是社区逆向提取，非小米官方发布。
+> API 与官方 SDK 一致，但版本可能滞后。CI 已自动尝试此路径。
+
 ## 包名与权限
 
 SDK 由 `com.xiaomi.xms.wearable.Wearable` 单例提供三个门面：

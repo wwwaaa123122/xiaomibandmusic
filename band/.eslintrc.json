@@ -1,9 +1,18 @@
 {
   "root": true,
-  "parser": "babel-eslint",
-  "plugins": ["ux"],
   "extends": ["plugin:ux/base"],
   "rules": {
     "no-unused-vars": ["warn", { "varsIgnorePattern": "^_" }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["**/*.js"],
+      "extends": ["eslint:recommended"],
+      "rules": {
+        "no-unused-vars": ["warn", { "varsIgnorePattern": "^_" }],
+        "no-undef": "off",
+        "no-use-before-define": "off"
+      }
+    }
+  ]
 }
