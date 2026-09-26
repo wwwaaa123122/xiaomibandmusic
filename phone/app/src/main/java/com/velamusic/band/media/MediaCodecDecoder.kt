@@ -87,13 +87,14 @@ class MediaCodecDecoder(context: Context, uri: Uri) : PcmSource {
                     val buf = c.getInputBuffer(idx)
                     if (buf != null) {
                         val sz = readSampleToBuffer(buf)
+                        val mc = c  // 显式 MediaCodec 类型
                         if (sz >= 0) {
                             val pts: Long = extractor.sampleTime
-                            c.queueInputBuffer(idx, 0, sz, pts)
+                            mc.queueInputBuffer(idx, 0, sz, pts)
                             continue
                         } else {
                             inputExhausted = true
-                            c.queueInputBuffer(idx, 0, 0, 0L)
+                            mc.queueInputBuffer(idx, 0, 0, 0L)
                             continue
                         }
                     }

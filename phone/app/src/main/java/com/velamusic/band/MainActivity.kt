@@ -69,9 +69,12 @@ class MainActivity : AppCompatActivity() {
     ) { result ->
         if (result.resultCode != RESULT_OK) return@registerForActivityResult
         result.data?.data?.let { addPicked(listOf(it)) }
-        ?: result.data?.clipData?.let { clipData ->
-            val uris = (0 until clipData.itemCount).map { clipData.getItem(it)?.uri }
-            addPicked(uris.filterNotNull())
+        ?: result.data?.clipData?.let { cd ->
+            val uris = ArrayList<Uri>()
+            for (i in 0 until cd.itemCount) {
+                cd.getItem(i)?.uri?.let { uris.add(it) }
+            }
+            addPicked(uris)
         }
     }
 
