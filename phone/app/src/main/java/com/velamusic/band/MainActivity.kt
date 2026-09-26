@@ -32,7 +32,20 @@ import java.util.concurrent.atomic.AtomicBoolean
 class MainActivity : AppCompatActivity() {
 
     private lateinit var b: ActivityMainBinding
-    private val repo = BandRepository(this)
+
+    /**
+     * 注意：必须用 by lazy，不能在属性初始化器里直接 new。
+     *
+     * 属性初始化器在 Activity 构造期执行，那时 attachBaseContext() 还没调用，
+     * this 的 mBase 仍是 null —— BandRepository 里访问 context.applicationContext
+     * 会直接抛 NullPointerException，表现为「点开就闪退」：
+     *
+     *   Unable to instantiate activity MainActivity: NullPointerException:
+     *   Context.getApplicationContext() on a null object reference
+     *
+     * lazy 把构造推迟到首次访问（onCreate 里的 connect()），此时 Context 已就绪。
+     */
+    private val repo by lazy { BandRepository(this) }
     private var node: Node? = null
     private var pusher: BandPusher? = null
     private var treeUri: Uri? = null

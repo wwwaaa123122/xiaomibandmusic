@@ -29,8 +29,18 @@ import java.util.concurrent.TimeoutException
  */
 class BandRepository(context: Context) {
 
-    private val nodeApi: NodeApi = Wearable.getNodeApi(context.applicationContext)
-    private val messageApi: MessageApi = Wearable.getMessageApi(context.applicationContext)
+    /**
+     * 取 applicationContext 必须放在构造期之后才安全。
+     *
+     * 直接写成 `Wearable.getNodeApi(context.applicationContext)` 作为属性初始化器，
+     * 一旦调用方在 Activity 构造期（attachBaseContext 之前）就 new 出来，
+     * context.applicationContext 会抛 NPE，整个进程启动即崩。
+     * 这里改成 lazy：真正用到时才取，且只取一次。
+     */
+    private val appContext: Context by lazy { context.applicationContext }
+
+    private val nodeApi: NodeApi by lazy { Wearable.getNodeApi(appContext) }
+    private val messageApi: MessageApi by lazy { Wearable.getMessageApi(appContext) }
 
     /** 入站消息分发器。按 type 唤醒对应等待方，多余的帧交给 onExtra。 */
     private val listener = OnMessageReceivedListener { _, bytes ->
