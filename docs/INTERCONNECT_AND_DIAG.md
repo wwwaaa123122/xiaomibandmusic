@@ -89,3 +89,18 @@
   - 需在小米运动健康「设备 → 授权管理」里允许该应用
 - **注意**：播放仍依赖手环固件的 `@system.audio` 是否真正可用；若固件屏蔽了本地播放，
   手机可以完成导入与曲库管理，但出声仍需固件开放或走原生 A2DP 通路。
+
+
+---
+
+## 4. 手机端「无反应 / 不拉起手环应用」修复（2026-12-24）
+
+旧版 `interconnect/phone` 的三个问题：
+
+1. `MainActivity` 从未调用 `BandRepository.launchBandApp()`（虽然封装了），所以不会拉起手环端页面；
+   已改为在 `isWearAppInstalled == true` 后先 `launchWearApp(node.id, "/pages/index")` 再注册监听。
+2. `getConnectedNodes()` 返回空时直接 `return`，界面停在「检测中…」，且 `pusher` 一直为 null，
+   「开始导入」按钮被禁用/点击无提示；已改为 5 次自动重试（2 秒间隔）、显示失败原因、新增「重试连接」按钮。
+3. `attach` 回调里同步调用 `handshake()`（内部 `Future.get()` 阻塞），会冻结主线程；
+   已改到后台线程并重试 5 次。`startImport()` 在未连接/未握手时用 Toast + 日志明确提示，
+   「开始导入」按钮只要选了歌就可点。

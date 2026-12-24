@@ -3,6 +3,8 @@ package com.velamusic.band
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.View
 import android.widget.Toast
@@ -54,6 +56,8 @@ class MainActivity : AppCompatActivity() {
     private val importing = AtomicBoolean(false)
     private lateinit var encoders: List<AudioEncoder>
     private val cancelling = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var autoRetry = 0
 
     // ---------------- 启动 ----------------
 
@@ -73,6 +77,7 @@ class MainActivity : AppCompatActivity() {
         b.btnPush.setOnClickListener { startImport() }
         b.btnCancel.setOnClickListener { cancelling.set(true) }
         b.btnClear.setOnClickListener { confirmClear() }
+        b.btnRetry.setOnClickListener { autoRetry = 0; connect() }
 
         connect()
     }
@@ -109,23 +114,49 @@ class MainActivity : AppCompatActivity() {
     // ---------------- 设备连接 ----------------
 
     private fun connect() {
+        mainHandler.removeCallbacksAndMessages(null)
+        b.btnRetry.isEnabled = false
         b.tvDevice.text = "检测中…"
-        repo.discoverNodes().callback(
-            onSuccess = { nodes ->
-            val n = nodes.firstOrNull() ?: return@callback
-            node = n
-            setDevice(n.name.ifEmpty { n.id }, R.color.ok)
-            log("发现设备：${n.name}（${n.id}）")
-            // 顺序与官方 demo 一致：先授权，再检查手环端，最后才建通道。
-            // 不先授权，小米运动健康的「设备授权管理」里不会出现本应用。
-            authorize(n)
-            },
-            onFailure = { e ->
-            setDevice("未检测到小米手环", R.color.danger)
-            b.tvStorage.text = "请先在「小米运动健康」里确认手环已配对"
-            log("发现设备失败：${e.message}")
-            }
-        )
+        b.tvDevice.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+        b.tvStorage.text = "正在查找已连接的手环…"
+        try {
+            repo.discoverNodes().callback(
+                onSuccess = { nodes ->
+                    val n = nodes.firstOrNull()
+                    if (n == null) {
+                        onNoNode("未发现已连接的手环")
+                        return@callback
+                    }
+                    autoRetry = 0
+                    node = n
+                    setDevice(n.name.ifEmpty { n.id }, R.color.ok)
+                    b.btnRetry.isEnabled = true
+                    log("发现设备：${n.name}（${n.id}）")
+                    authorize(n)
+                },
+                onFailure = { e ->
+                    onNoNode("发现设备失败：${e.message}")
+                }
+            )
+        } catch (e: Exception) {
+            onNoNode("发现设备异常：${e.message}")
+        }
+    }
+
+    private fun onNoNode(reason: String) {
+        node = null
+        pusher = null
+        autoRetry++
+        setDevice("未检测到已连接的手环", R.color.danger)
+        b.tvStorage.text = "请确认「小米运动健康」已连接手环，再点「重试连接」（$reason）"
+        b.btnRetry.isEnabled = true
+        updateCount()
+        log(reason)
+        if (autoRetry < 5) {
+            mainHandler.postDelayed({
+                if (!isFinishing && !isDestroyed) connect()
+            }, 2000)
+        }
     }
 
     /**
@@ -145,62 +176,118 @@ class MainActivity : AppCompatActivity() {
             }
             log(if (ok) "设备授权已通过" else "设备授权未通过")
         }
-        repo.authorize(n).callback(
-            onSuccess = { alreadyGranted ->
-                if (alreadyGranted) {
-                    log("设备已授权，无需弹窗")
-                } else {
-                    log("已发起授权申请 —— 请在弹出的授权页点「同意」")
+        try {
+            repo.authorize(n).callback(
+                onSuccess = { alreadyGranted ->
+                    if (alreadyGranted) {
+                        log("设备已授权，无需弹窗")
+                    } else {
+                        log("已发起授权申请 —— 请在弹出的授权页点「同意」")
+                    }
+                    checkBandApp(n)
+                },
+                onFailure = { e ->
+                    log("查询授权状态失败：${e.message}")
+                    checkBandApp(n)
                 }
-                checkBandApp(n)
-            },
-            onFailure = { e ->
-                log("查询授权状态失败：${e.message}")
-                checkBandApp(n)
-            }
-        )
+            )
+        } catch (e: Exception) {
+            log("授权调用异常：${e.message}")
+            checkBandApp(n)
+        }
     }
 
     /** 手环端快应用必须先装好，否则 interconnect 没有对端。 */
     private fun checkBandApp(n: Node) {
-        repo.isBandAppInstalled(n).callback(
-            onSuccess = { installed ->
-            if (installed) {
-                log("手环端 App 已安装")
-                attachAndHandshake(n)
-            } else {
-                setDevice("${n.name}（未装手环端）", R.color.danger)
-                b.tvStorage.text = "请先在小米应用商店安装 VelaMusic 手环版"
-            }
-            },
-            onFailure = { e -> log("检查手环端失败：${e.message}") }
-        )
+        try {
+            repo.isBandAppInstalled(n).callback(
+                onSuccess = { installed ->
+                    if (!installed) {
+                        setDevice("${n.name}（未装手环端）", R.color.danger)
+                        b.tvStorage.text = "请先安装 Vela音乐 手环端（com.velamusic.band）"
+                        log("手环端 App 未安装")
+                        return@callback
+                    }
+                    log("手环端 App 已安装")
+                    launchAndAttach(n)
+                },
+                onFailure = { e ->
+                    log("检查手环端失败：${e.message}（仍尝试拉起/连接）")
+                    launchAndAttach(n)
+                }
+            )
+        } catch (e: Exception) {
+            log("检查手环端异常：${e.message}")
+            launchAndAttach(n)
+        }
+    }
+
+    /** 拉起手环端页面，再注册消息监听并握手。 */
+    private fun launchAndAttach(n: Node) {
+        log("正在拉起手环端 Vela音乐…")
+        try {
+            repo.launchBandApp(n).callback(
+                onSuccess = {
+                    log("已请求拉起手环端 App")
+                    attachAndHandshake(n)
+                },
+                onFailure = { e ->
+                    log("拉起手环端失败：${e.message}（仍尝试建立通道）")
+                    attachAndHandshake(n)
+                }
+            )
+        } catch (e: Exception) {
+            log("拉起手环端异常：${e.message}")
+            attachAndHandshake(n)
+        }
     }
 
     private fun attachAndHandshake(n: Node) {
-        repo.attach(n).callback(
-            onSuccess = {
-            log("消息通道已建立")
-            try {
-                val p = BandPusher(repo, n)
-                pusher = p
-                val info = p.handshake()
-                if (info.error != null) {
-                    b.tvStorage.text = "握手失败：${info.error}"
-                    return@callback
+        try {
+            repo.attach(n).callback(
+                onSuccess = {
+                    log("消息通道已建立，开始握手…")
+                    // 握手是阻塞调用，不能跑在主线程（否则界面冻结、按钮无响应）。
+                    Thread {
+                        val p = BandPusher(repo, n)
+                        var info: BandPusher.BandInfo? = null
+                        var lastErr: String? = null
+                        for (attempt in 1..5) {
+                            try {
+                                val r = p.handshake()
+                                if (r.error == null) { info = r; break }
+                                lastErr = r.error
+                            } catch (e: Exception) {
+                                lastErr = e.message ?: e::class.java.simpleName
+                            }
+                            try { Thread.sleep(1000) } catch (_: InterruptedException) {}
+                        }
+                        val okInfo = info
+                        if (okInfo != null) {
+                            ui {
+                                pusher = p
+                                okInfo.storage?.let { st ->
+                                    b.tvStorage.text = "可用 ${fmt(st.actualAvailable)} / 总 ${fmt(st.totalStorage)}"
+                                }
+                                updateCount()
+                            }
+                            log("握手成功 · ${okInfo.product.ifEmpty { "未知型号" }} · App ${okInfo.appVersion}")
+                        } else {
+                            ui {
+                                b.tvStorage.text = "握手失败：$lastErr（请确认手环端 Vela音乐 已打开且未退出）"
+                                updateCount()
+                            }
+                            log("握手失败：$lastErr")
+                        }
+                    }.start()
+                },
+                onFailure = { e ->
+                    log("注册消息监听失败：${e.message}")
                 }
-                info.storage?.let { s ->
-                    b.tvStorage.text = "可用 ${fmt(s.actualAvailable)} / 总 ${fmt(s.totalStorage)}"
-                }
-                log("握手成功 · ${info.product.ifEmpty { "未知型号" }} · App ${info.appVersion}")
-            } catch (e: Exception) {
-                log("握手失败：${e.message}")
-            }
-            },
-            onFailure = { e ->
-            log("注册消息监听失败：${e.message}")
-            }
-        )
+            )
+        } catch (e: Exception) {
+            log("注册消息监听异常：${e.message}")
+        }
     }
 
     // ---------------- 选歌 ----------------
@@ -248,16 +335,33 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateCount() {
         b.tvCount.text = "已选择 ${pending.size} 首"
-        b.btnPush.isEnabled = pending.isNotEmpty() && pusher != null && !importing.get()
+        // 只要选了歌就允许点，未连接时由 startImport 给出明确提示。
+        b.btnPush.isEnabled = pending.isNotEmpty() && !importing.get()
     }
 
     // ---------------- 导入流水线 ----------------
 
     private fun startImport() {
-        if (pending.isEmpty() || pusher == null || node == null || !importing.compareAndSet(false, true)) {
+        if (importing.get()) {
+            toast("正在导入中，请稍候")
             return
         }
-        val p = pusher ?: return
+        if (pending.isEmpty()) {
+            toast("请先选择音乐")
+            return
+        }
+        if (node == null) {
+            toast("未发现手环：请确认小米运动健康已连接，再点「重试连接」")
+            log("导入中止：未发现手环")
+            return
+        }
+        val p = pusher
+        if (p == null) {
+            toast("手环端尚未握手：请确认手环上的 Vela音乐 已打开，稍等片刻再试")
+            log("导入中止：尚未与手环端握手（pusher 为空）")
+            return
+        }
+        if (!importing.compareAndSet(false, true)) return
         cancelling.set(false)
         b.cardProgress.visibility = View.VISIBLE
         b.btnPush.isEnabled = false
@@ -371,14 +475,14 @@ class MainActivity : AppCompatActivity() {
                 log("导入中断：${e.message}")
             }
 
-            b.btnCancel.isEnabled = false
+            ui { b.btnCancel.isEnabled = false }
             finishImport()
         }.start()
     }
 
     private fun finishImport() {
         importing.set(false)
-        ui { b.btnPush.isEnabled = pending.isNotEmpty() && pusher != null }
+        ui { updateCount() }
     }
 
     /**
@@ -444,6 +548,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun ui(block: () -> Unit) = runOnUiThread { block() }
+
+    private fun toast(msg: String) {
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+    }
 
     private fun fmt(b: Long): String = when {
         b <= 0 -> "--"

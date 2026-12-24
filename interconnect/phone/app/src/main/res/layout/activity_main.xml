@@ -46,6 +46,20 @@
                 android:text="可用空间：--"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btn_retry"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/btn_secondary"
+                android:minWidth="0dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="重试连接"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- 歌词来源 -->
