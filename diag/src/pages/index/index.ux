@@ -1,0 +1,37 @@
+<template>
+  <div class="page">
+    <text class="h1">Vela 自检 OK</text>
+    <text class="p">这个快应用没有任何系统能力依赖。</text>
+    <text class="p">如果你能看到本页，说明 RPK 安装/打开正常，</text>
+    <text class="p">问题出在原应用的 manifest/feature 上。</text>
+  </div>
+</template>
+
+<script>
+export default {
+  data: {}
+}
+</script>
+
+<style>
+.page {
+  width: 336px;
+  height: 480px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background-color: #101018;
+}
+.h1 {
+  font-size: 26px;
+  color: #f24b6a;
+  margin-bottom: 18px;
+}
+.p {
+  font-size: 16px;
+  color: #ffffff;
+  text-align: center;
+  line-height: 26px;
+}
+</style>

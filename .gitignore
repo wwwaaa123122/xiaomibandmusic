@@ -3,4 +3,11 @@ phone/build/
 watch/band-player/build/
 watch/band-player/dist/
 *.idsig
+interconnect/phone/.gradle/
+interconnect/phone/app/build/
+interconnect/phone/build/
+interconnect/band/build/
+interconnect/band/dist/
+diag/build/
+diag/dist/
 .temp_*/

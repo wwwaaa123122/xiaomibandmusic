@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      本应用不需要任何运行时权限：
+      · 音乐文件通过 SAF（ACTION_OPEN_DOCUMENT）读取，走用户显式授权；
+      · 与手环的蓝牙链路由小米穿戴 SDK 复用系统已有的配对关系，
+        不做 BLE 广播/扫描，因此无需 BLUETOOTH_* 权限。
+    -->
+
+    <application
+        android:name=".VelaMusicApp"
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.VelaMusic">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

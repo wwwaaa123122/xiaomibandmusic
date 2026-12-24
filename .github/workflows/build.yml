@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  artifacts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +20,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Build watch RPK
+      - name: Build watch RPK (packer template)
         run: |
           cd watch/band-player
           npm install --no-audit --no-fund
@@ -29,6 +29,20 @@ jobs:
           cp -f dist/*.rpk ../dist/
           ls -l ../dist
 
+      - name: Build interconnect band RPK
+        run: |
+          cd interconnect/band
+          npm install --no-audit --no-fund
+          npm run build
+          ls -l dist
+
+      - name: Build diag RPK
+        run: |
+          cd diag
+          npm install --no-audit --no-fund
+          npx aiot build
+          ls -l dist
+
       - name: Ensure Android SDK components
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
@@ -36,19 +50,56 @@ jobs:
             yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" >/dev/null || true
           fi
 
-      - name: Build phone APK
+      - name: Build phone packer APK
         run: |
           cd phone
           ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}" ./build.sh
           ls -l dist
 
-      - name: Verify RPK
+      - name: Verify RPKs
         run: |
           node tools/verify_rpk.js watch/dist/com.velamusic.band9pro.debug.1.0.0.rpk
+          node tools/verify_rpk.js interconnect/band/dist/com.velamusic.band.debug.1.0.0.rpk
+          node tools/verify_rpk.js diag/dist/com.velamusic.diag.debug.1.0.0.rpk
 
       - uses: actions/upload-artifact@v4
         with:
           name: xiaomibandmusic-release
           path: |
             watch/dist/*.rpk
+            interconnect/band/dist/*.rpk
+            diag/dist/*.rpk
             phone/dist/*.apk
+
+  interconnect-phone:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ensure Android SDK 35
+        run: |
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
+          fi
+
+      - name: Install Gradle 8.5
+        run: |
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.5-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-8.5/bin" >> "$GITHUB_PATH"
+
+      - name: Build interconnect phone APK
+        working-directory: interconnect/phone
+        run: gradle :app:assembleDebug --stacktrace --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velamusic-interconnect-apk
+          path: interconnect/phone/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

@@ -1,0 +1,8 @@
+<script>
+export default {
+  onCreate() {
+    console.log("[VelaDiag] app created");
+  },
+  onDestroy() {}
+}
+</script>

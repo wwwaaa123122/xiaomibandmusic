@@ -1,0 +1,91 @@
+# 多端联动（连接设备）逆向 & 「无法打开」排查
+
+## 1. 「多端联动 → 连接设备」到底是什么
+
+固件里的「多端联动」对应系统原生 `interconnect` 应用（i18n key `interconnect.appname`），
+其设备共享模块 tag 为 `share_dev`。关键字符串（文件偏移，代码基址 `0x0C080000`）：
+
+| 字符串 | 文件偏移 | 含义 |
+|---|---|---|
+| `interconnect.appname` | `0x665538` | 多端联动 |
+| `connect_device.interc` | `0x663D8A` | 连接设备 |
+| `no_connect_device.interc` | `0x663D87` | 无可连接设备 |
+| `mishare_phone.bin` | `0x6A59FB` | 手机图标 |
+| `mishare_tv.bin` | `0x6A5A29` | 电视图标 |
+| `share/sound.bin` | `0x6A5A54` | 音箱图标 |
+| `mishare_headset.bin` | `0x6A5A74` | 耳机图标 |
+| `device index is %d, type is %d(1:phone, 3:tv, 5/6:sound, 7:headset)...` | `0x628xxx` | 设备类型表 |
+
+### 结论
+
+- **是的，手环端自己搜索**：`share_device_start_searching`（`0x0C2B9C80`）会调用
+  `0x0C2B6770`，向事件总线发布 **`0x00310001`**，并写状态 `0x200CBD1C`。
+- 页面订阅同一事件（`0x0C2B9D68`、`0x0C2B9DE4`，回调 `0x0C2B97B4`）刷新设备列表；
+  另有 `0x00310002/0x00310003` 状态事件和 `0x00310005`（`0x0C2A35B4` 一带）。
+- `share_dev` 设备类型包含 **7 = headset（耳机）**、**5/6 = sound（音箱）**，
+  配套函数：
+  - `share_devices_update_audio_info`
+  - `share_devices_update_headset_info`（日志 `voice_mode: %d -> %d`）
+  - `headset_mode_eventbus_cb`、`old_system_headset_state`、`set_headset_state`
+  - `reconnect headset`
+- 因此如果你的手环菜单里能看到「多端联动 → 连接设备」并出现耳机/音箱，它是**系统原生页面**，
+  可以手动用来搜索/连接音频设备。它最终仍走系统蓝牙栈（经典 BT 的 `bluelet/btm_*`）。
+
+### 快应用能否调用？
+
+不能。n67 3.1.190 固件里没有任何 `system.bluetooth.*` / `system_bluetooth` 字符串
+（对比 `system.audio` 有 2 处），`feature/modules/Makefile` 中蓝牙 feature 需要
+`CONFIG_BLUETOOTH_FEATURE` + `CONFIG_BLUETOOTH_A2DP_SINK` / `CONFIG_BLUETOOTH_AVRCP_CONTROL`，
+该固件没有把这些 feature 暴露给快应用。
+原生「耳机」页（`my_headphone.settings` / `nby_headphone.settings`，事件 `0x00160005`）
+同样是系统原生页面。
+
+**可用手段只有：**
+1. 手动进系统设置/多端联动连接耳机；
+2. 若做原生/特权载荷（如 Azki 的安装器表盘路线），直接调用 `bluelet/btm_*`；
+3. 快应用只负责 `@system.audio` 播放 + AVRCP 按键响应。
+
+---
+
+## 2. 「该固件无法打开」排查
+
+固件 AP、`messages.mo`（zh_CN/en_US/zh_TW）以及 OTA 全部 258 个资源里都搜不到
+「该固件无法打开」这个字符串，因此它大概率是**安装工具/系统启动器的提示**，或对
+「应用无法打开」的转述。常见原因与对应验证：
+
+1. **安装入口不对**：AstroBox 要用「快应用 / 应用安装」入口推送 RPK；
+   若误用「刷固件 / 表盘」入口，工具会报文件无法识别。
+2. **RPK 需要是 debug 包**：`npx aiot build`（debug）产物可被固件放行；
+   `aiot release` 自签名包会被证书校验拒绝（社区文档已确认）。
+3. **feature 兼容性**：`@system.audio` 等系统模块若在当前固件不可用，
+   顶层 `import` 失败会让页面求值中断、表现为启动即退回/无法打开。
+   本次已把三个快应用都改为 `require()` + `try/catch` 防御式加载，
+   即使音频模块不可用也能打开页面并提示错误。
+4. **app 数量/存储上限**：手环最多约 20 个快应用，空间不足也会异常，
+   可先在「设置 → 应用管理」清理旧应用。
+
+### 自检包
+
+`dist/com.velamusic.diag.debug.1.0.0.rpk`（源码 `diag/`）：
+- `features` 为空，不依赖任何系统模块，只显示「Vela 自检 OK」。
+- 能打开 → 打包/签名/安装链路 OK，问题在播放器的 feature 或代码。
+- 打不开 → 检查安装入口、工具、固件/空间限制。
+
+---
+
+## 3. 手机辅助传输（小米运动健康 SDK / interconnect）
+
+`interconnect/` 目录是旧方案恢复并加固后的版本：
+
+- **手环端** `interconnect/band/`：`@system.interconnect` 接收 JSON 帧（分片 base64），
+  写入 `internal://` 本地存储，`@system.audio` 播放 + 滚动歌词。
+  已改为防御式加载 `@system.audio`/`@system.brightness`。
+- **手机端** `interconnect/phone/`：Kotlin + 官方 `xms-wearable-lib.aar`（1.4），
+  `NodeApi` / `AuthApi` / `MessageApi`，授权流程：`connect → auth → isWearAppInstalled → launchWearApp → addListener`。
+- **握手前提（关键）**：
+  - 手机 `applicationId` = 手环 `manifest.package` = `com.velamusic.band`
+  - 两端使用同一张证书：`band/sign/{private,certificate}.pem` 与
+    `phone/keystore/velamusic.jks`，SHA-1 = `7e1cf44e99e7ca52223a81eba07a6c97d721bde6`
+  - 需在小米运动健康「设备 → 授权管理」里允许该应用
+- **注意**：播放仍依赖手环固件的 `@system.audio` 是否真正可用；若固件屏蔽了本地播放，
+  手机可以完成导入与曲库管理，但出声仍需固件开放或走原生 A2DP 通路。

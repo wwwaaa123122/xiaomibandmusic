@@ -1,0 +1,552 @@
+<template>
+  <div class="page">
+    <!-- 顶部状态条 -->
+    <div class="topbar">
+      <text class="tb-name">Vela音乐</text>
+      <div class="tb-right">
+        <text class="tb-conn">{{connText}}</text>
+        <text class="tb-store">{{storageText}}</text>
+      </div>
+    </div>
+
+    <!-- 空曲库 -->
+    <div class="empty" if="{{empty}}">
+      <image class="empty-icon" src="/common/icon/cloud.svg"></image>
+      <text class="empty-t1">还没有音乐</text>
+      <text class="empty-t2">在手机 App 里挑选歌曲导入</text>
+      <text class="empty-t2">导完就能离线听，无需联网</text>
+      <div class="btn" @click="refresh">
+        <text class="btn-text">刷新曲库</text>
+      </div>
+    </div>
+
+    <!-- 播放器 -->
+    <div class="body" else>
+      <div class="songinfo">
+        <marquee class="song-title" scrollamount="{{4}}">{{cur.title}}</marquee>
+        <text class="song-artist">{{cur.artist}}</text>
+      </div>
+
+      <!-- 歌词滚动区：用 <scroll> 自带裁剪 + scrollTo 平滑滚动 -->
+      <scroll id="lyricScroll" scroll-y="true" class="viewport">
+        <div class="spacer" style="height: {{halfView}}px;"></div>
+        <text
+          class="line"
+          for="{{(idx, ln) in lyrics}}"
+          style="color: {{curLine === idx ? '#ffffff' : '#757575'}}; font-size: {{curLine === idx ? 15 : 13}}px; font-weight: {{curLine === idx ? 'bold' : 'normal'}};">
+          {{ ln.text }}
+        </text>
+        <div class="spacer" style="height: {{halfView}}px;"></div>
+      </scroll>
+
+      <div class="seekrow">
+        <text class="time">{{curTimeText}}</text>
+        <div class="bar"><div class="bar-fill" style="width: {{progressPct}}%"></div></div>
+        <text class="time">{{durText}}</text>
+      </div>
+
+      <div class="controls">
+        <div class="ctrl" @click="prev">
+          <image class="ctrl-icon" src="/common/icon/prev.svg"></image>
+        </div>
+        <div class="play" @click="playOrPause">
+          <image class="play-icon" src="/common/icon/pause.svg" if="{{playing}}"></image>
+          <image class="play-icon" src="/common/icon/play.svg" else></image>
+        </div>
+        <div class="ctrl" @click="next">
+          <image class="ctrl-icon" src="/common/icon/next.svg"></image>
+        </div>
+      </div>
+
+      <div class="footer">
+        <div class="fitem" @click="toggleLoop">
+          <text class="fkey" style="opacity: {{loop ? 1 : 0.3}}">循环</text>
+        </div>
+        <text class="fcount">{{index + 1}} / {{tracks.length}}</text>
+        <div class="fitem" @click="volDown">
+          <text class="fkey">-</text>
+        </div>
+        <text class="fvolume">{{volume}}</text>
+        <div class="fitem" @click="volUp">
+          <text class="fkey">+</text>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import prompt from '@system.prompt'
+
+// 防御式加载：如果某个固件没有提供下列模块，顶层 import 会让页面求值失败，
+// 启动器就会直接“无法打开”应用。改为 require + try/catch，至少保证应用能打开。
+var audio = null
+try { audio = require('@system.audio') } catch (e) { audio = null }
+var brightness = null
+try { brightness = require('@system.brightness') } catch (e) { brightness = null }
+import Config from '../../common/utils/config.js'
+import { findLineIndex, formatTime } from '../../common/utils/lrc.js'
+import { fetchDeviceInfo } from '../../common/utils/storageInfo.js'
+import { loadPlaylist, buildPlayItems, demoPlayItems, loadLyrics } from '../../common/utils/tracks.js'
+import { init as connInit, send as connSend, getReadyState } from '../../common/utils/transport.js'
+import '../../common/utils/importer.js'
+
+export default {
+  data: {
+    appName: 'Vela音乐',
+    tracks: [],
+    index: 0,
+    cur: { title: '', artist: '' },
+    lyrics: [],
+    curLine: -1,
+    playing: false,
+    loop: false,
+    progressPct: 0,
+    curTimeText: '00:00',
+    durText: '00:00',
+    volume: 60,
+    connText: '离线',
+    storageText: '',
+    empty: true,
+    importing: false,
+    halfView: 78,
+    ticker: null
+  },
+
+  onInit() {
+    this.halfView = Math.round(Config.LYRIC_VIEWPORT_HEIGHT / 2)
+    this.loop = false
+  },
+
+  onShow() {
+    try {
+      this.bindAudio()
+      this.boot()
+      this.setupConn()
+      this.startTick()
+      if (brightness) brightness.setKeepScreenOn({ keepScreenOn: true })
+    } catch (e) {
+      prompt.showToast({ message: '初始化异常: ' + e, duration: 2000 })
+    }
+  },
+
+  onHide() {
+    this.stopTick()
+    if (brightness) { try { brightness.setKeepScreenOn({ keepScreenOn: false }) } catch (e) {} }
+  },
+
+  onDestroy() {
+    this.stopTick()
+    if (audio) { try { audio.stop() } catch (e) {} }
+    if (brightness) { try { brightness.setKeepScreenOn({ keepScreenOn: false }) } catch (e) {} }
+  },
+
+  // ============ 初始化 ============
+
+  bindAudio() {
+    if (!audio) return
+    audio.onplay = function () { this.playing = true }.bind(this)
+    audio.onpause = function () { this.playing = false }.bind(this)
+    audio.onstop = function () { this.playing = false }.bind(this)
+    audio.onended = function () { this.next(true) }.bind(this)
+    audio.onerror = function (e) {
+      prompt.showToast({ message: '播放出错', duration: 1500 })
+    }
+  },
+
+  setupConn() {
+    var self = this
+    connInit(
+      function () { self.connText = '已连接' },
+      function () { self.connText = '离线' },
+      function (e) { self.connText = '离线' }
+    )
+    getReadyState().then(function (s) {
+      self.connText = s === 1 ? '已连接' : '离线'
+    })
+  },
+
+  boot() {
+    var self = this
+    fetchDeviceInfo().then(function (info) {
+      self.storageText = Math.round(info.storage.actualAvailable / 1048576) + 'MB'
+    }).catch(function () {
+      self.storageText = ''
+    })
+    loadPlaylist().then(function (tracks) {
+      self.tracks = buildPlayItems(tracks)
+      self.empty = self.tracks.length === 0
+      if (self.tracks.length === 0) {
+        self.tracks = demoPlayItems()
+      }
+      self.index = 0
+      self.loadCurrent(false)
+    })
+  },
+
+  refresh() {
+    var self = this
+    prompt.showToast({ message: '刷新中', duration: 800 })
+    loadPlaylist().then(function (tracks) {
+      self.tracks = buildPlayItems(tracks)
+      if (self.tracks.length === 0) {
+        self.tracks = demoPlayItems()
+      }
+      self.index = 0
+      self.empty = false
+      self.loadCurrent(true)
+    })
+  },
+
+  // ============ 曲目加载 ============
+
+  loadCurrent(autoplay) {
+    var self = this
+    var t = this.tracks[this.index]
+    if (!t) { this.empty = true; return }
+    this.empty = false
+    this.cur = { title: t.title || '未知', artist: t.artist || '' }
+    this.lyrics = []
+    this.curLine = -1
+    this.curTimeText = '00:00'
+    this.durText = '00:00'
+    this.progressPct = 0
+    this.resetLyricScroll()
+
+    loadLyrics(t).then(function (lines) {
+      self.lyrics = lines
+      self.curLine = -1
+    })
+
+    if (!autoplay) return
+    this.playCurrent()
+  },
+
+  playCurrent() {
+    var t = this.tracks[this.index]
+    if (!t) return
+    if (!audio) {
+      prompt.showToast({ message: '当前固件未提供音频接口', duration: 2000 })
+      return
+    }
+    try {
+      audio.stop()
+      audio.loop = this.loop
+      audio.volume = this.volume / 100
+      audio.src = t.playUrl
+      audio.play()
+      this.playing = true
+    } catch (e) {
+      prompt.showToast({ message: '无法播放该音频', duration: 2000 })
+    }
+  },
+
+  playOrPause() {
+    if (!this.cur.title) return
+    if (!audio) {
+      prompt.showToast({ message: '当前固件未提供音频接口', duration: 2000 })
+      return
+    }
+    if (this.playing) {
+      audio.pause()
+      this.playing = false
+    } else {
+      audio.play()
+      this.playing = true
+    }
+  },
+
+  next(isAuto) {
+    if (this.tracks.length === 0) return
+    if (this.index === this.tracks.length - 1 && this.loop) {
+      this.index = 0
+    } else {
+      this.index = (this.index + 1) % this.tracks.length
+    }
+    this.loadCurrent(true)
+  },
+
+  prev() {
+    if (this.tracks.length === 0) return
+    this.index = (this.index - 1 + this.tracks.length) % this.tracks.length
+    this.loadCurrent(true)
+  },
+
+  toggleLoop() {
+    this.loop = !this.loop
+    if (audio) { try { audio.loop = this.loop } catch (e) {} }
+    prompt.showToast({ message: this.loop ? '单曲循环' : '顺序播放', duration: 800 })
+  },
+
+  volUp() { this.changeVolume(10) },
+  volDown() { this.changeVolume(-10) },
+
+  changeVolume(delta) {
+    this.volume = Math.max(0, Math.min(100, this.volume + delta))
+    if (audio) { try { audio.volume = this.volume / 100 } catch (e) {} }
+  },
+
+  // ============ 轮询：进度 + 歌词同步 ============
+
+  startTick() {
+    var self = this
+    this.stopTick()
+    this.ticker = setInterval(function () { self.tick() }, Config.TICK_MS)
+  },
+
+  stopTick() {
+    if (this.ticker) { clearInterval(this.ticker); this.ticker = null }
+  },
+
+  tick() {
+    if (!audio) return
+    var dur = audio.duration
+    if (isFinite(dur) && dur > 0) {
+      this.durText = formatTime(dur)
+      var pct = audio.percent
+      if (isFinite(pct)) this.progressPct = pct
+    }
+    var t = audio.currentTime
+    if (isFinite(t) && t >= 0) {
+      this.curTimeText = formatTime(t)
+      var idx = findLineIndex(this.lyrics, t)
+      if (idx !== this.curLine) {
+        this.curLine = idx
+        this.scrollToLine(idx)
+      }
+    }
+  },
+
+  scrollToLine(index) {
+    var el = this.$element('lyricScroll')
+    if (!el || !el.scrollTo) return
+    var h = Config.LYRIC_LINE_HEIGHT
+    var top = Math.round(index * h + h / 2)
+    if (top < 0) top = 0
+    el.scrollTo({ top: top, behavior: 'smooth' })
+  },
+
+  resetLyricScroll() {
+    var el = this.$element('lyricScroll')
+    if (el && el.scrollTo) el.scrollTo({ top: 0, behavior: 'instant' })
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  background-color: #0a0a10;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* ---- 顶部 ---- */
+.topbar {
+  width: 100%;
+  height: 34px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.tb-name {
+  font-size: 13px;
+  color: #6f7683;
+  font-weight: bold;
+}
+.tb-right {
+  flex-direction: row;
+  align-items: center;
+}
+.tb-conn {
+  font-size: 11px;
+  color: #4ade80;
+  margin-right: 10px;
+}
+.tb-store {
+  font-size: 11px;
+  color: #6f7683;
+}
+
+/* ---- 空状态 ---- */
+.empty {
+  width: 100%;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.empty-icon {
+  width: 72px;
+  height: 72px;
+  margin-bottom: 18px;
+}
+.empty-t1 {
+  font-size: 18px;
+  color: #ffffff;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+.empty-t2 {
+  font-size: 12px;
+  color: #8b93a1;
+  line-height: 22px;
+}
+.btn {
+  margin-top: 26px;
+  height: 40px;
+  padding-left: 28px;
+  padding-right: 28px;
+  background-color: #3b82f6;
+  border-radius: 20px;
+  align-items: center;
+  justify-content: center;
+}
+.btn-text {
+  font-size: 13px;
+  color: #ffffff;
+}
+
+/* ---- 播放器主体 ---- */
+.body {
+  width: 100%;
+  flex: 1;
+  flex-direction: column;
+}
+.songinfo {
+  width: 100%;
+  height: 66px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.song-title {
+  width: 300px;
+  height: 28px;
+  font-size: 17px;
+  color: #ffffff;
+  font-weight: bold;
+}
+.song-artist {
+  width: 280px;
+  lines: 1;
+  text-overflow: ellipsis;
+  text-align: center;
+  font-size: 12px;
+  color: #8b93a1;
+  margin-top: 4px;
+}
+
+/* ---- 歌词 ---- */
+.viewport {
+  width: 100%;
+  height: 156px;
+  margin-top: 6px;
+}
+.spacer {
+  width: 100%;
+}
+.line {
+  width: 100%;
+  height: 34px;
+  lines: 1;
+  text-overflow: ellipsis;
+  text-align: center;
+  line-height: 34px;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+
+/* ---- 进度 ---- */
+.seekrow {
+  width: 100%;
+  height: 26px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 18px;
+  padding-right: 18px;
+}
+.time {
+  font-size: 10px;
+  color: #6f7683;
+  width: 34px;
+}
+.bar {
+  flex: 1;
+  height: 4px;
+  background-color: #2a2f3a;
+  border-radius: 2px;
+  margin-left: 8px;
+  margin-right: 8px;
+}
+.bar-fill {
+  height: 4px;
+  background-color: #3b82f6;
+  border-radius: 2px;
+}
+
+/* ---- 控制 ---- */
+.controls {
+  width: 100%;
+  height: 92px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-around;
+}
+.ctrl {
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+}
+.ctrl-icon {
+  width: 30px;
+  height: 30px;
+}
+.play {
+  width: 76px;
+  height: 76px;
+  background-color: #1e2430;
+  border-radius: 38px;
+  align-items: center;
+  justify-content: center;
+}
+.play-icon {
+  width: 34px;
+  height: 34px;
+}
+
+/* ---- 底部 ---- */
+.footer {
+  width: 100%;
+  height: 42px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 26px;
+  padding-right: 26px;
+}
+.fitem {
+  width: 40px;
+  align-items: center;
+  justify-content: center;
+}
+.fkey {
+  font-size: 12px;
+  color: #ffffff;
+}
+.fcount {
+  font-size: 11px;
+  color: #6f7683;
+}
+.fvolume {
+  font-size: 11px;
+  color: #8b93a1;
+  width: 34px;
+  text-align: center;
+}
+</style>

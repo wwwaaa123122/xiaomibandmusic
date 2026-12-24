@@ -1,0 +1,6 @@
+{
+  "type": "module",
+  "imports": {
+    "#sys/*": "./shims/*/index.js"
+  }
+}

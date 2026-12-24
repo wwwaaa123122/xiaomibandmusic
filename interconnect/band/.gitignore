@@ -1,0 +1,9 @@
+node_modules/
+dist/
+build/
+.unpackage/
+*.log
+.signing/
+
+# test/mock/band 由 test/run.mjs 自动生成
+/test/mock/band/

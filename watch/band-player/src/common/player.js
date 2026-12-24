@@ -1,7 +1,57 @@
-import audio from "@system.audio";
-import storage from "@system.storage";
-import file from "@system.file";
 import defaultSongs from "./library.js";
+
+// 防御式加载系统模块：如果固件缺少某个 feature，顶层 import 会让页面求值失败，
+// 启动器会直接拒绝打开应用。这里用 require + try/catch，保证应用至少能打开并给出提示。
+let realAudio = null;
+try {
+  realAudio = require("@system.audio");
+} catch (e) {
+  realAudio = null;
+}
+const audio = realAudio || {
+  play() {
+    failPlay("当前固件未提供 @system.audio 音频接口");
+  },
+  pause() {},
+  stop() {},
+  getPlayState(o) {
+    if (o && o.fail) o.fail();
+  }
+};
+let realStorage = null;
+try {
+  realStorage = require("@system.storage");
+} catch (e) {
+  realStorage = null;
+}
+const storage = realStorage || {
+  get(o) {
+    if (o && o.fail) o.fail();
+  },
+  set(o) {
+    if (o && o.complete) o.complete();
+  }
+};
+let realFile = null;
+try {
+  realFile = require("@system.file");
+} catch (e) {
+  realFile = null;
+}
+const file = realFile || {
+  readText(o) {
+    if (o && o.fail) o.fail();
+  },
+  readArrayBuffer(o) {
+    if (o && o.fail) o.fail();
+  },
+  writeArrayBuffer(o) {
+    if (o && o.fail) o.fail();
+  },
+  mkdir(o) {
+    if (o && o.complete) o.complete();
+  }
+};
 
 // Keep a stable array reference: pages subscribe to `songs` and the player
 // replaces its contents in place when "/common/playlist.json" is loaded.
