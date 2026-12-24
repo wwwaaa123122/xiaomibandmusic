@@ -1,0 +1,42 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build watch RPK
+        run: |
+          cd watch/band-player
+          npm install --no-audit --no-fund
+          npx aiot build
+          mkdir -p ../dist
+          cp -f dist/*.rpk ../dist/
+          ls -l ../dist
+
+      - name: Build phone APK
+        run: |
+          cd phone
+          ANDROID_HOME="$ANDROID_SDK_ROOT" ./build.sh
+          ls -l dist
+
+      - name: Verify RPK
+        run: |
+          node tools/verify_rpk.js watch/dist/com.velamusic.band9pro.debug.1.0.0.rpk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xiaomibandmusic-release
+          path: |
+            watch/dist/*.rpk
+            phone/dist/*.apk
