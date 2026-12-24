@@ -38,8 +38,11 @@ import java.util.Locale;
 
 /**
  * Vela音乐打包：挑选歌曲 -> 重新打包手表快应用 RPK（写入曲目并重新签名）-> 保存到 Download。
+ *
+ * 注意：这里刻意不使用匿名内部类（lambda 也不用），因为 build-tools 34 的 D8 8.2.2
+ * 处理 JDK 21 javac 生成的嵌套匿名类时会抛 NullPointerException。
  */
-public final class MainActivity extends Activity {
+public final class MainActivity extends Activity implements View.OnClickListener {
     private static final int REQ_PICK = 1001;
 
     private final List<Uri> uris = new ArrayList<>();
@@ -89,17 +92,13 @@ public final class MainActivity extends Activity {
 
         pickBtn = new Button(this);
         pickBtn.setText("选择歌曲");
-        pickBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { pickSongs(); }
-        });
+        pickBtn.setOnClickListener(this);
         root.addView(pickBtn, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         buildBtn = new Button(this);
         buildBtn.setText("生成手表安装包（RPK）");
-        buildBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { buildPackage(); }
-        });
+        buildBtn.setOnClickListener(this);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.topMargin = dp(8);
@@ -138,6 +137,15 @@ public final class MainActivity extends Activity {
         root.addView(note);
 
         return scroll;
+    }
+
+    @Override
+    public void onClick(View v) {
+        if (v == pickBtn) {
+            pickSongs();
+        } else if (v == buildBtn) {
+            buildPackage();
+        }
     }
 
     private void pickSongs() {
@@ -214,63 +222,91 @@ public final class MainActivity extends Activity {
         pickBtn.setEnabled(false);
         buildBtn.setEnabled(false);
         statusView.setText("正在读取歌曲并生成安装包，请稍候…");
+        new Thread(new PackTask(this, u, n), "vela-pack").start();
+    }
 
-        new Thread(new Runnable() {
-            @Override public void run() {
-                try {
-                    byte[] template = readAsset("template.rpk");
-                    byte[] keyDer = readAsset("debug_pkcs8.der");
-                    byte[] certDer = readAsset("debug_cert.der");
+    private void doPack(List<Uri> u, List<String> n) {
+        try {
+            byte[] template = readAsset("template.rpk");
+            byte[] keyDer = readAsset("debug_pkcs8.der");
+            byte[] certDer = readAsset("debug_cert.der");
 
-                    PrivateKey key = KeyFactory.getInstance("RSA")
-                            .generatePrivate(new PKCS8EncodedKeySpec(keyDer));
-                    X509Certificate cert = (X509Certificate) CertificateFactory.getInstance("X.509")
-                            .generateCertificate(new ByteArrayInputStream(certDer));
+            PrivateKey key = KeyFactory.getInstance("RSA")
+                    .generatePrivate(new PKCS8EncodedKeySpec(keyDer));
+            X509Certificate cert = (X509Certificate) CertificateFactory.getInstance("X.509")
+                    .generateCertificate(new ByteArrayInputStream(certDer));
 
-                    List<Song> songs = new ArrayList<>();
-                    for (int i = 0; i < u.size(); i++) {
-                        byte[] data = readUri(u.get(i));
-                        if (data == null || data.length == 0) {
-                            throw new IOException("无法读取：" + n.get(i));
-                        }
-                        String display = n.get(i);
-                        int dot = display.lastIndexOf('.');
-                        String title = dot > 0 ? display.substring(0, dot) : display;
-                        String ext = dot > 0 ? display.substring(dot) : ".mp3";
-                        songs.add(new Song(title, ext, data));
-                    }
-
-                    int versionCode = 1 + (int) ((System.currentTimeMillis() / 1000L) % 2000000000L);
-                    String versionName = "1.0." + (versionCode % 100000);
-
-                    byte[] rpk = RpkPacker.pack(template, songs, key, cert, versionCode, versionName);
-                    String filename = "VelaMusic_"
-                            + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".rpk";
-                    String where = savePackage(filename, rpk);
-                    final String msg = "生成成功！\n文件：" + filename
-                            + "\n大小：" + (rpk.length / 1024) + " KB"
-                            + "\n位置：" + where
-                            + "\n\n用 AstroBox / 表盘自定义工具安装到手环即可。";
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            pickBtn.setEnabled(true);
-                            buildBtn.setEnabled(true);
-                            statusView.setText(msg);
-                            toast("安装包已生成");
-                        }
-                    });
-                } catch (final Throwable t) {
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            pickBtn.setEnabled(true);
-                            buildBtn.setEnabled(true);
-                            statusView.setText("生成失败：" + t);
-                            toast("生成失败：" + t.getMessage());
-                        }
-                    });
+            List<Song> songs = new ArrayList<>();
+            for (int i = 0; i < u.size(); i++) {
+                byte[] data = readUri(u.get(i));
+                if (data == null || data.length == 0) {
+                    throw new IOException("无法读取：" + n.get(i));
                 }
+                String display = n.get(i);
+                int dot = display.lastIndexOf('.');
+                String title = dot > 0 ? display.substring(0, dot) : display;
+                String ext = dot > 0 ? display.substring(dot) : ".mp3";
+                songs.add(new Song(title, ext, data));
             }
-        }, "vela-pack").start();
+
+            int versionCode = 1 + (int) ((System.currentTimeMillis() / 1000L) % 2000000000L);
+            String versionName = "1.0." + (versionCode % 100000);
+
+            byte[] rpk = RpkPacker.pack(template, songs, key, cert, versionCode, versionName);
+            String filename = "VelaMusic_"
+                    + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".rpk";
+            String where = savePackage(filename, rpk);
+            String msg = "生成成功！\n文件：" + filename
+                    + "\n大小：" + (rpk.length / 1024) + " KB"
+                    + "\n位置：" + where
+                    + "\n\n用 AstroBox / 表盘自定义工具安装到手环即可。";
+            runOnUiThread(new UiTask(this, msg, true, "安装包已生成"));
+        } catch (Throwable t) {
+            runOnUiThread(new UiTask(this, "生成失败：" + t, false, "生成失败：" + t.getMessage()));
+        }
+    }
+
+    void onPackDone(String msg, boolean ok, String toastMsg) {
+        pickBtn.setEnabled(true);
+        buildBtn.setEnabled(true);
+        statusView.setText(msg);
+        toast(toastMsg);
+    }
+
+    private static final class PackTask implements Runnable {
+        private final MainActivity activity;
+        private final List<Uri> uris;
+        private final List<String> names;
+
+        PackTask(MainActivity activity, List<Uri> uris, List<String> names) {
+            this.activity = activity;
+            this.uris = uris;
+            this.names = names;
+        }
+
+        @Override
+        public void run() {
+            activity.doPack(uris, names);
+        }
+    }
+
+    private static final class UiTask implements Runnable {
+        private final MainActivity activity;
+        private final String msg;
+        private final boolean ok;
+        private final String toastMsg;
+
+        UiTask(MainActivity activity, String msg, boolean ok, String toastMsg) {
+            this.activity = activity;
+            this.msg = msg;
+            this.ok = ok;
+            this.toastMsg = toastMsg;
+        }
+
+        @Override
+        public void run() {
+            activity.onPackDone(msg, ok, toastMsg);
+        }
     }
 
     private String savePackage(String filename, byte[] data) throws IOException {
