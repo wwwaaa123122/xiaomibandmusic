@@ -116,6 +116,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun connect() {
         mainHandler.removeCallbacksAndMessages(null)
+        attachStarted = false
+        pusher = null
         b.btnRetry.isEnabled = false
         b.tvDevice.text = "检测中…"
         b.tvDevice.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
@@ -258,7 +260,7 @@ class MainActivity : AppCompatActivity() {
                         val p = BandPusher(repo, n)
                         var info: BandPusher.BandInfo? = null
                         var lastErr: String? = null
-                        for (attempt in 1..5) {
+                        for (attempt in 1..8) {
                             try {
                                 val r = p.handshake()
                                 if (r.error == null) { info = r; break }
