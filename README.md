@@ -45,7 +45,7 @@ testdata/                  测试音频
    - 已改为 `require()` + `try/catch` 防御式加载 `@system.audio/@system.file/@system.storage`；即使音频接口缺失，应用也能打开并提示错误，而不是启动即失败。
    - 或使用手机打包应用 `dist/VelaMusicPacker.apk` 选歌生成带歌曲的 RPK。
 4. **手机辅助传输方案**（`interconnect/`）：
-   - 安装 `dist/com.velamusic.band.debug.1.0.0.rpk` 到手环（包名 `com.velamusic.band`）。
+   - 安装 `dist/com.velamusic.band.debug.1.0.1.rpk` 到手环（包名 `com.velamusic.band`）。
    - 安装 `dist/VelaMusic.apk`（Kotlin + 官方 `xms-wearable-lib` 1.4，与手环包同一证书 SHA-1 `7e1cf44e…`）。
    - 在小米运动健康「设备 → 授权管理」中允许本应用；然后在 App 里选歌并推送到手环；手环端通过 `@system.interconnect` 接收并写入本地曲库。
    - 详细协议与限制见 `interconnect/docs/`。

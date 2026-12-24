@@ -11,7 +11,7 @@
 
     <!-- 空曲库 -->
     <div class="empty" if="{{empty}}">
-      <image class="empty-icon" src="/common/icon/cloud.svg"></image>
+      <image class="empty-icon" src="/common/icon/cloud.png"></image>
       <text class="empty-t1">还没有音乐</text>
       <text class="empty-t2">在手机 App 里挑选歌曲导入</text>
       <text class="empty-t2">导完就能离线听，无需联网</text>
@@ -47,14 +47,14 @@
 
       <div class="controls">
         <div class="ctrl" @click="prev">
-          <image class="ctrl-icon" src="/common/icon/prev.svg"></image>
+          <image class="ctrl-icon" src="/common/icon/prev.png"></image>
         </div>
         <div class="play" @click="playOrPause">
-          <image class="play-icon" src="/common/icon/pause.svg" if="{{playing}}"></image>
-          <image class="play-icon" src="/common/icon/play.svg" else></image>
+          <image class="play-icon" src="/common/icon/pause.png" if="{{playing}}"></image>
+          <image class="play-icon" src="/common/icon/play.png" else></image>
         </div>
         <div class="ctrl" @click="next">
-          <image class="ctrl-icon" src="/common/icon/next.svg"></image>
+          <image class="ctrl-icon" src="/common/icon/next.png"></image>
         </div>
       </div>
 
@@ -110,6 +110,7 @@ export default {
     empty: true,
     importing: false,
     halfView: 78,
+    mediaLoaded: false,
     ticker: null
   },
 
@@ -211,6 +212,7 @@ export default {
     this.curTimeText = '00:00'
     this.durText = '00:00'
     this.progressPct = 0
+    this.mediaLoaded = false
     this.resetLyricScroll()
 
     loadLyrics(t).then(function (lines) {
@@ -234,6 +236,7 @@ export default {
       audio.loop = this.loop
       audio.volume = this.volume / 100
       audio.src = t.playUrl
+      this.mediaLoaded = true
       audio.play()
       this.playing = true
     } catch (e) {
@@ -250,6 +253,9 @@ export default {
     if (this.playing) {
       audio.pause()
       this.playing = false
+    } else if (!this.mediaLoaded) {
+      // 首次进入页面时还没有设置 src，直接 play() 会报 "audio info src is NULL"
+      this.playCurrent()
     } else {
       audio.play()
       this.playing = true
