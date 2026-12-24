@@ -60,6 +60,12 @@ export default {
     });
     this.unsub = player.subscribe((st) => {
       this.playing = st.playing;
+      // playlist.json 是异步加载的，歌单变化时必须同步刷新页面列表
+      this.songs = st.songs.map((s) => {
+        return Object.assign({}, s, {
+          durationText: s.duration ? Math.round(s.duration) + "s" : ""
+        });
+      });
       this.nowTitle = st.song ? st.song.title : "未播放";
     });
   },

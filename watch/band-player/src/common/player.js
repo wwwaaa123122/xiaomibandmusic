@@ -295,11 +295,6 @@ function playIndex(i) {
     console.log("[VelaMusic] optional audio attr failed: " + e);
   }
   try {
-    audio.streamType = "music";
-  } catch (e) {
-    console.log("[VelaMusic] streamType unsupported: " + e);
-  }
-  try {
     audio.title = song.title || "Unknown";
     audio.artist = song.artist || "Unknown";
     audio.album = song.album || "Vela Music";

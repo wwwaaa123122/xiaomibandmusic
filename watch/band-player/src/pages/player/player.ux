@@ -68,6 +68,7 @@ export default {
     this.total = player.songs.length;
     this.unsub = player.subscribe((st) => {
       this.index = st.index;
+      this.total = st.songs.length;
       this.title = st.song ? st.song.title : "未选择歌曲";
       this.artist = st.song ? (st.song.artist || "未知歌手") : "";
       this.playing = st.playing;

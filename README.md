@@ -75,6 +75,16 @@ cd interconnect/phone && gradle :app:assembleDebug
 
 CI（`.github/workflows/build.yml`）会自动构建以上全部 RPK 与 APK 并上传 artifact。
 
+## 模拟器验证（已执行）
+
+- **Vela 模拟器**：使用 `@aiot-toolkit/emulator` 的 Linux 版 SDK（Vela 5.0 miwear watch 镜像，466×466，无窗口 + gRPC 截图/触摸）：
+  - `diag` / `diagaudio` / `band9pro` / `band` 四个 RPK 均可安装并打开；
+  - `diagaudio` 输出 `audio=true file=true storage=true`，`@system.audio` 可用；
+  - `band9pro` 播放 `demo.mp3`、`track_001.mp3` 成功（`PREPARED/STARTED`，时长/进度正常）；
+  - `band`（互联接收端）播放 `demo.wav` 成功；修复了首次点播放 `audio.src` 为空、SVG 图标不加载、歌单异步加载后列表不刷新等问题。
+- **Android 模拟器**：`.github/workflows/build.yml` 的 `android-test` job 在 GitHub Actions（Ubuntu + KVM）上用 API 28 x86_64 模拟器安装并启动 `VelaMusic.apk`，通过 `uiautomator dump` 检查界面文本、确认无崩溃（结果见 job 的 Step Summary）。
+- 手机 ↔ 手环的真实 interconnect 握手仍需真机 + 小米运动健康（模拟器内没有 Mi Fitness 服务与手环）。
+
 ## 关键发现（固件逆向）
 
 - 固件里「多端联动 → 连接设备」是系统原生 `share_dev`/`interconnect` 页面：设备类型包含 phone / tv / sound（音箱）/ headset（耳机），搜索由手环自己发起（`share_device_start_searching` → 事件 `0x00310001`），说明手环端确实能自行搜索音频设备；但它是原生应用，第三方快应用没有调用入口（固件内无 `system.bluetooth.*` feature 字符串）。
