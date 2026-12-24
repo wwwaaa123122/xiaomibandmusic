@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private val cancelling = AtomicBoolean(false)
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoRetry = 0
+    private var attachStarted = false
 
     // ---------------- 启动 ----------------
 
@@ -146,6 +147,7 @@ class MainActivity : AppCompatActivity() {
     private fun onNoNode(reason: String) {
         node = null
         pusher = null
+        attachStarted = false
         autoRetry++
         setDevice("未检测到已连接的手环", R.color.danger)
         b.tvStorage.text = "请确认「小米运动健康」已连接手环，再点「重试连接」（$reason）"
@@ -175,6 +177,8 @@ class MainActivity : AppCompatActivity() {
                     "授权被拒绝，请到 小米运动健康→设备→授权管理 手动开启"
             }
             log(if (ok) "设备授权已通过" else "设备授权未通过")
+            // 首次授权需要用户在小米运动健康里点同意；通过后重新走检查/拉起/握手。
+            if (ok) checkBandApp(n)
         }
         try {
             repo.authorize(n).callback(
@@ -224,6 +228,8 @@ class MainActivity : AppCompatActivity() {
 
     /** 拉起手环端页面，再注册消息监听并握手。 */
     private fun launchAndAttach(n: Node) {
+        if (attachStarted) return
+        attachStarted = true
         log("正在拉起手环端 Vela音乐…")
         try {
             repo.launchBandApp(n).callback(
