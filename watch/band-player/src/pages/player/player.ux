@@ -1,0 +1,299 @@
+<template>
+  <div class="page">
+    <div class="topbar">
+      <text class="back" onclick="goBack">‹ 返回</text>
+      <text class="top-title">{{ index + 1 }} / {{ total }}</text>
+      <text class="bt-link" onclick="goBt">耳机</text>
+    </div>
+
+    <div class="cover-wrap">
+      <div class="cover">
+        <image class="cover-img" src="/common/logo.png"></image>
+      </div>
+    </div>
+
+    <text class="title">{{ title }}</text>
+    <text class="artist">{{ artist }}</text>
+
+    <progress class="progress" percent="{{ progress }}" type="horizontal"></progress>
+    <div class="time-row">
+      <text class="time">{{ progress }}%</text>
+      <text class="time">{{ durationText }}</text>
+    </div>
+
+    <text class="error" if="{{ error }}">{{ error }}</text>
+
+    <div class="controls">
+      <div class="small-btn" onclick="prev">
+        <text class="small-text">上一首</text>
+      </div>
+      <div class="play-btn" onclick="toggle">
+        <text class="play-text">{{ playing ? "暂停" : "播放" }}</text>
+      </div>
+      <div class="small-btn" onclick="next">
+        <text class="small-text">下一首</text>
+      </div>
+    </div>
+
+    <div class="vol-row">
+      <div class="vol-btn" onclick="volDown">
+        <text class="vol-text">音量 −</text>
+      </div>
+      <text class="vol-val">音量 {{ volumePct }}%</text>
+      <div class="vol-btn" onclick="volUp">
+        <text class="vol-text">音量 +</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import player from "../../common/player.js";
+
+export default {
+  data: {
+    title: "未选择歌曲",
+    artist: "",
+    playing: false,
+    progress: 0,
+    durationText: "--",
+    volumePct: 70,
+    error: "",
+    index: 0,
+    total: 0
+  },
+
+  onInit() {
+    this.total = player.songs.length;
+    this.unsub = player.subscribe((st) => {
+      this.index = st.index;
+      this.title = st.song ? st.song.title : "未选择歌曲";
+      this.artist = st.song ? (st.song.artist || "未知歌手") : "";
+      this.playing = st.playing;
+      this.progress = Math.round(st.progress || 0);
+      this.volumePct = Math.round((st.volume || 0) * 100);
+      this.error = st.error || "";
+      if (st.duration && st.duration > 0) {
+        this.durationText = Math.round(st.duration) + "s";
+      } else if (st.song && st.song.duration) {
+        this.durationText = Math.round(st.song.duration) + "s";
+      } else {
+        this.durationText = "--";
+      }
+    });
+  },
+
+  onDestroy() {
+    if (this.unsub) this.unsub();
+    this.unsub = null;
+  },
+
+  toggle() {
+    player.toggle();
+  },
+
+  next() {
+    player.next(false);
+  },
+
+  prev() {
+    player.prev();
+  },
+
+  volUp() {
+    player.changeVolume(0.1);
+  },
+
+  volDown() {
+    player.changeVolume(-0.1);
+  },
+
+  goBack() {
+    router.back();
+  },
+
+  goBt() {
+    router.push({ uri: "/pages/bt" });
+  }
+};
+</script>
+
+<style>
+.page {
+  width: 336px;
+  height: 480px;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 16px 10px 16px;
+  background-color: #000000;
+}
+
+.topbar {
+  width: 304px;
+  height: 32px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.back {
+  font-size: 15px;
+  color: #f24b6a;
+  width: 70px;
+}
+
+.top-title {
+  font-size: 13px;
+  color: #8f93a3;
+}
+
+.bt-link {
+  width: 70px;
+  font-size: 14px;
+  color: #d7dae3;
+  text-align: right;
+}
+
+.cover-wrap {
+  height: 116px;
+  justify-content: center;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.cover {
+  width: 104px;
+  height: 104px;
+  border-radius: 52px;
+  background-color: #1c1f2a;
+  align-items: center;
+  justify-content: center;
+}
+
+.cover-img {
+  width: 72px;
+  height: 72px;
+  border-radius: 36px;
+}
+
+.title {
+  width: 304px;
+  height: 30px;
+  margin-top: 8px;
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.artist {
+  width: 304px;
+  height: 20px;
+  margin-top: 2px;
+  font-size: 13px;
+  color: #8f93a3;
+  text-align: center;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.progress {
+  width: 280px;
+  margin-top: 14px;
+  stroke-width: 8px;
+  color: #f24b6a;
+  layer-color: #232734;
+}
+
+.time-row {
+  width: 280px;
+  height: 18px;
+  flex-direction: row;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.time {
+  font-size: 11px;
+  color: #6c7080;
+}
+
+.error {
+  width: 300px;
+  height: 30px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #ffb3c0;
+  text-align: center;
+  lines: 2;
+}
+
+.controls {
+  width: 304px;
+  height: 64px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.small-btn {
+  width: 76px;
+  height: 44px;
+  border-radius: 22px;
+  background-color: #1c1f2a;
+  align-items: center;
+  justify-content: center;
+}
+
+.small-text {
+  font-size: 14px;
+  color: #d7dae3;
+}
+
+.play-btn {
+  width: 96px;
+  height: 60px;
+  border-radius: 30px;
+  background-color: #f24b6a;
+  align-items: center;
+  justify-content: center;
+}
+
+.play-text {
+  font-size: 20px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.vol-row {
+  width: 304px;
+  height: 40px;
+  margin-top: 10px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.vol-btn {
+  width: 82px;
+  height: 36px;
+  border-radius: 18px;
+  background-color: #151821;
+  align-items: center;
+  justify-content: center;
+}
+
+.vol-text {
+  font-size: 12px;
+  color: #d7dae3;
+}
+
+.vol-val {
+  font-size: 12px;
+  color: #8f93a3;
+}
+</style>

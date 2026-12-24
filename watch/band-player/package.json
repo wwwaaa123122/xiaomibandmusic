@@ -1,0 +1,16 @@
+{
+  "name": "vela-band9-music",
+  "version": "1.0.0",
+  "description": "Local music player prototype for Xiaomi Smart Band 9 Pro (Vela QuickApp)",
+  "engines": {
+    "node": ">=14"
+  },
+  "scripts": {
+    "build": "aiot build",
+    "release": "aiot release",
+    "lint": "eslint --format codeframe --fix --ext .ux,.js src/"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "2.0.5"
+  }
+}

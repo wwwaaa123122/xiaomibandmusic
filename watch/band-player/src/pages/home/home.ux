@@ -1,0 +1,239 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <div class="header-left">
+        <text class="h1">Vela 音乐</text>
+        <text class="sub">{{ songs.length }} 首 · 离线本地播放</text>
+      </div>
+      <div class="badge">
+        <text class="badge-text">{{ playing ? "播放中" : "待机" }}</text>
+      </div>
+    </div>
+
+    <list class="song-list">
+      <list-item for="{{(idx, item) in songs}}" class="song-item" type="song" onclick="play(idx)">
+        <div class="idx">
+          <text class="idx-text">{{ idx + 1 }}</text>
+        </div>
+        <div class="meta">
+          <text class="title">{{ item.title }}</text>
+          <text class="artist">{{ item.artist || "未知歌手" }}</text>
+        </div>
+        <div class="dur">
+          <text class="dur-text">{{ item.durationText || "" }}</text>
+        </div>
+      </list-item>
+    </list>
+
+    <div class="now" onclick="goPlayer">
+      <text class="now-label">当前</text>
+      <text class="now-title">{{ nowTitle }}</text>
+    </div>
+
+    <div class="bottom">
+      <div class="btn primary" onclick="goPlayer">
+        <text class="btn-text">播放器</text>
+      </div>
+      <div class="btn" onclick="goBt">
+        <text class="btn-text">蓝牙耳机</text>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import player from "../../common/player.js";
+
+export default {
+  data: {
+    songs: [],
+    playing: false,
+    nowTitle: "未播放"
+  },
+
+  onInit() {
+    this.songs = player.songs.map((s) => {
+      return Object.assign({}, s, {
+        durationText: s.duration ? Math.round(s.duration) + "s" : ""
+      });
+    });
+    this.unsub = player.subscribe((st) => {
+      this.playing = st.playing;
+      this.nowTitle = st.song ? st.song.title : "未播放";
+    });
+  },
+
+  onDestroy() {
+    if (this.unsub) this.unsub();
+    this.unsub = null;
+  },
+
+  play(idx) {
+    player.playIndex(idx);
+    router.push({ uri: "/pages/player" });
+  },
+
+  goPlayer() {
+    router.push({ uri: "/pages/player" });
+  },
+
+  goBt() {
+    router.push({ uri: "/pages/bt" });
+  }
+};
+</script>
+
+<style>
+.page {
+  width: 336px;
+  height: 480px;
+  flex-direction: column;
+  padding: 16px 16px 12px 16px;
+  background-color: #000000;
+}
+
+.header {
+  height: 56px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header-left {
+  flex-direction: column;
+}
+
+.h1 {
+  font-size: 24px;
+  font-weight: bold;
+  color: #ffffff;
+}
+
+.sub {
+  font-size: 12px;
+  color: #8f93a3;
+  margin-top: 2px;
+}
+
+.badge {
+  padding: 3px 10px;
+  border-radius: 12px;
+  background-color: #1c1f2a;
+}
+
+.badge-text {
+  font-size: 12px;
+  color: #f24b6a;
+}
+
+.song-list {
+  flex: 1;
+  width: 304px;
+  margin-top: 8px;
+}
+
+.song-item {
+  width: 304px;
+  height: 60px;
+  flex-direction: row;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background-color: #151821;
+}
+
+.idx {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background-color: #262a38;
+  align-items: center;
+  justify-content: center;
+}
+
+.idx-text {
+  font-size: 13px;
+  color: #f24b6a;
+}
+
+.meta {
+  flex: 1;
+  flex-direction: column;
+  margin-left: 10px;
+}
+
+.title {
+  font-size: 16px;
+  color: #ffffff;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.artist {
+  font-size: 12px;
+  color: #8f93a3;
+  margin-top: 2px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.dur {
+  width: 36px;
+  align-items: flex-end;
+}
+
+.dur-text {
+  font-size: 11px;
+  color: #6c7080;
+}
+
+.now {
+  height: 34px;
+  flex-direction: row;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: 10px;
+  background-color: #11131a;
+  margin-bottom: 8px;
+}
+
+.now-label {
+  font-size: 11px;
+  color: #6c7080;
+  margin-right: 8px;
+}
+
+.now-title {
+  flex: 1;
+  font-size: 13px;
+  color: #d7dae3;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.bottom {
+  height: 48px;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+.btn {
+  width: 148px;
+  height: 48px;
+  border-radius: 24px;
+  background-color: #1c1f2a;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn.primary {
+  background-color: #f24b6a;
+}
+
+.btn-text {
+  font-size: 16px;
+  color: #ffffff;
+}
+</style>

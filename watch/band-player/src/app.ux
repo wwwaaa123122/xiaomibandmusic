@@ -1,0 +1,16 @@
+<script>
+import player from "./common/player.js";
+
+export default {
+  onCreate() {
+    console.log("[VelaMusic] app created, songs=" + player.songs.length);
+    // Touch the shared audio module early so the background audio feature is
+    // activated before the first page is pushed.
+    player.init();
+  },
+
+  onDestroy() {
+    console.log("[VelaMusic] app destroyed");
+  }
+};
+</script>

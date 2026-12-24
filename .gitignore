@@ -1,0 +1,6 @@
+node_modules/
+phone/build/
+watch/band-player/build/
+watch/band-player/dist/
+*.idsig
+.temp_*/

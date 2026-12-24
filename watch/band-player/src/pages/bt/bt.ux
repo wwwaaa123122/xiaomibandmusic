@@ -1,0 +1,268 @@
+<template>
+  <div class="page">
+    <div class="topbar">
+      <text class="back" onclick="goBack">‹ 返回</text>
+      <text class="top-title">蓝牙耳机</text>
+      <text class="spacer"></text>
+    </div>
+
+    <div class="card">
+      <text class="card-title">连接方法</text>
+      <text class="card-text">1. 让耳机进入可配对模式（断开与手机的连接）。</text>
+      <text class="card-text">2. 打开手环的系统耳机设置并搜索、配对。</text>
+      <text class="card-text">3. 连接后回到本页，点“播放测试音”。</text>
+    </div>
+
+    <div class="status-card">
+      <text class="status-title">播放状态</text>
+      <text class="status-value">{{ statusText }}</text>
+      <text class="status-error" if="{{ error }}">{{ error }}</text>
+    </div>
+
+    <div class="btn-grid">
+      <div class="btn wide" onclick="tryHeadphone">
+        <text class="btn-text">打开耳机设置（尝试）</text>
+      </div>
+      <div class="btn wide alt" onclick="tryBluetooth">
+        <text class="btn-text">打开蓝牙设置（尝试）</text>
+      </div>
+      <div class="btn half" onclick="testPlay">
+        <text class="btn-text">{{ playing ? "暂停" : "播放测试音" }}</text>
+      </div>
+      <div class="btn half alt" onclick="goHome">
+        <text class="btn-text">返回曲库</text>
+      </div>
+    </div>
+
+    <text class="note">手环 9 Pro 的第三方快应用没有蓝牙扫描接口；配对由系统原生耳机页面完成，音频通过 system.audio 输出到已连接耳机。</text>
+  </div>
+</template>
+
+<script>
+import router from "@system.router";
+import prompt from "@system.prompt";
+import player from "../../common/player.js";
+
+export default {
+  data: {
+    playing: false,
+    statusText: "待机",
+    error: ""
+  },
+
+  onInit() {
+    this.unsub = player.subscribe((st) => {
+      this.playing = st.playing;
+      this.error = st.error || "";
+      if (this.error) {
+        this.statusText = "播放异常";
+      } else if (st.playing) {
+        this.statusText = "正在播放：" + (st.song ? st.song.title : "");
+      } else {
+        this.statusText = "已就绪（未播放）";
+      }
+    });
+  },
+
+  onDestroy() {
+    if (this.unsub) this.unsub();
+    this.unsub = null;
+  },
+
+  toast(msg) {
+    try {
+      prompt.showToast({ message: msg, duration: 2000 });
+    } catch (e) {
+      console.log("[VelaMusic] " + msg);
+    }
+  },
+
+  jumpNative(uri) {
+    // @jumpApp is an undocumented vendor feature.  It may be missing or the
+    // target URI may not be registered on every firmware build, so every
+    // probe is isolated and failures fall back to the manual instructions.
+    try {
+      const moduleName = "@jumpApp";
+      const jumpApp = require(moduleName);
+      const fn = jumpApp && (jumpApp.jumpApp || jumpApp.default);
+      if (typeof fn === "function") {
+        fn(uri, JSON.stringify({ source: "com.velamusic.band9pro" }));
+        return true;
+      }
+    } catch (e) {
+      console.log("[VelaMusic] jumpApp unavailable: " + e);
+    }
+    return false;
+  },
+
+  probe(uris) {
+    for (let i = 0; i < uris.length; i++) {
+      if (this.jumpNative(uris[i])) return uris[i];
+    }
+    return "";
+  },
+
+  tryHeadphone() {
+    // Native firmware resource-page keys found in n67 3.1.190: the headphone
+    // settings page is built from "my_headphone.settings" / "nby_headphone.settings".
+    const hit = this.probe([
+      "native://my_headphone.settings",
+      "native://nby_headphone.settings",
+      "native://settings/headphone",
+      "native://headphone"
+    ]);
+    this.toast(hit ? "已请求系统耳机页面" : "此固件不支持跳转，请手动进入设置");
+  },
+
+  tryBluetooth() {
+    const hit = this.probe([
+      "native://bt.settings",
+      "native://settings/bluetooth",
+      "native://bluetooth"
+    ]);
+    this.toast(hit ? "已请求系统蓝牙页面" : "此固件不支持跳转，请手动进入设置");
+  },
+
+  testPlay() {
+    if (this.playing) {
+      player.toggle();
+    } else {
+      player.playIndex(0);
+    }
+  },
+
+  goHome() {
+    router.back();
+  },
+
+  goBack() {
+    router.back();
+  }
+};
+</script>
+
+<style>
+.page {
+  width: 336px;
+  height: 480px;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 16px 8px 16px;
+  background-color: #000000;
+}
+
+.topbar {
+  width: 304px;
+  height: 32px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.back {
+  width: 70px;
+  font-size: 15px;
+  color: #f24b6a;
+}
+
+.top-title {
+  font-size: 15px;
+  color: #ffffff;
+}
+
+.spacer {
+  width: 70px;
+}
+
+.card {
+  width: 304px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: #151821;
+  flex-direction: column;
+}
+
+.card-title {
+  font-size: 14px;
+  color: #f24b6a;
+  margin-bottom: 4px;
+}
+
+.card-text {
+  font-size: 12px;
+  color: #d7dae3;
+  line-height: 18px;
+  margin-bottom: 2px;
+}
+
+.status-card {
+  width: 304px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background-color: #11131a;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.status-title {
+  font-size: 11px;
+  color: #6c7080;
+}
+
+.status-value {
+  font-size: 14px;
+  color: #ffffff;
+  margin-top: 2px;
+  lines: 1;
+  text-overflow: ellipsis;
+}
+
+.status-error {
+  font-size: 11px;
+  color: #ffb3c0;
+  margin-top: 2px;
+}
+
+.btn-grid {
+  width: 304px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.btn {
+  height: 40px;
+  border-radius: 20px;
+  background-color: #f24b6a;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+}
+
+.btn.wide {
+  width: 304px;
+}
+
+.btn.half {
+  width: 148px;
+}
+
+.btn.alt {
+  background-color: #1c1f2a;
+}
+
+.btn-text {
+  font-size: 14px;
+  color: #ffffff;
+}
+
+.note {
+  width: 304px;
+  font-size: 10px;
+  color: #6c7080;
+  line-height: 15px;
+  margin-top: 2px;
+  lines: 3;
+}
+</style>

@@ -1,0 +1,55 @@
+{
+  "package": "com.velamusic.band9pro",
+  "name": "Vela音乐",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minPlatformVersion": 1000,
+  "icon": "/common/logo.png",
+  "deviceTypeList": [
+    "watch"
+  ],
+  "features": [
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "system.audio"
+    },
+    {
+      "name": "system.prompt"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.file"
+    }
+  ],
+  "config": {
+    "logLevel": "log",
+    "designWidth": 336,
+    "background": {
+      "features": [
+        "system.audio"
+      ]
+    }
+  },
+  "display": {
+    "backgroundColor": "#000000",
+    "titleBarBackgroundColor": "#000000"
+  },
+  "router": {
+    "entry": "pages/home",
+    "pages": {
+      "pages/home": {
+        "component": "home"
+      },
+      "pages/player": {
+        "component": "player"
+      },
+      "pages/bt": {
+        "component": "bt"
+      }
+    }
+  }
+}
