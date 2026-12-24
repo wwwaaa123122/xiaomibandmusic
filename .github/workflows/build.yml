@@ -43,6 +43,13 @@ jobs:
           npx aiot build
           ls -l dist
 
+      - name: Build diag-audio RPK
+        run: |
+          cd diag-audio
+          npm install --no-audit --no-fund
+          npx aiot build
+          ls -l dist
+
       - name: Ensure Android SDK components
         run: |
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"

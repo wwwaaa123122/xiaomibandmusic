@@ -9,8 +9,9 @@
    - 手表快应用：通过 `@system.interconnect` 接收手机分片推送的音乐，写入手环本地存储并播放，带滚动歌词。
    - Android 手机应用：使用小米穿戴互联 SDK（官方 `xms-wearable-lib` 1.4）完成授权、连接、选歌、分片推送。
    - 两端包名/签名证书一致（`com.velamusic.band`，证书 SHA-1 `7e1cf44e…`），详见 `interconnect/band/sign/README.md`。
-3. **`diag/`（最小自检快应用）**
-   - 不声明任何系统 feature 的极简快应用，用于判断「无法打开」到底是安装/打包问题还是 feature 兼容问题。
+3. **`diag/` + `diag-audio/`（自检快应用）**
+   - `diag`：不声明任何系统 feature 的极简快应用，用于判断「无法打开」是安装/打包问题还是 feature 兼容问题。
+   - `diag-audio`：声明并探测 `system.audio / system.file / system.storage`，页面直接显示各模块是否可用。
 
 > 仅用于互操作与安全研究，不包含 Azki 付费资源，也不提供绕过付费授权的方法。
 
@@ -36,15 +37,19 @@ testdata/                  测试音频
    - 用 AstroBox 的「快应用 / 应用安装」入口（不是刷固件/表盘入口）推送到手环。
    - 如果能打开并看到「Vela 自检 OK」→ RPK 打包/签名/安装链路正常，问题在原应用的 feature 兼容性。
    - 如果自检包也打不开 → 是安装方式/工具或固件侧限制，先解决安装链路。
-2. **再装播放器** `dist/com.velamusic.band9pro.debug.1.0.0.rpk`：
+2. **再装音频自检包** `dist/com.velamusic.diagaudio.debug.1.0.0.rpk`：
+   - 页面会显示 `audio: OK/不可用`、`file: OK/不可用`、`storage: OK/不可用`；
+   - 如果能打开但 `audio` 不可用 → 该固件未向快应用开放 `@system.audio`，纯快应用方案无法本地播放，需走原生/特权路线。
+   - 如果打不开 → 声明 `system.audio` 会被启动器拒绝，需要进一步查 feature 注册。
+3. **再装播放器** `dist/com.velamusic.band9pro.debug.1.0.0.rpk`：
    - 已改为 `require()` + `try/catch` 防御式加载 `@system.audio/@system.file/@system.storage`；即使音频接口缺失，应用也能打开并提示错误，而不是启动即失败。
    - 或使用手机打包应用 `dist/VelaMusicPacker.apk` 选歌生成带歌曲的 RPK。
-3. **手机辅助传输方案**：
+4. **手机辅助传输方案**（`interconnect/`）：
    - 安装 `dist/com.velamusic.band.debug.1.0.0.rpk` 到手环（包名 `com.velamusic.band`）。
-   - 安装 `Velamusic.apk`（由 CI 构建，见 Actions artifact `velamusic-interconnect-apk`；需与手环包使用同一证书）。
+   - 安装 `dist/VelaMusic.apk`（Kotlin + 官方 `xms-wearable-lib` 1.4，与手环包同一证书 SHA-1 `7e1cf44e…`）。
    - 在小米运动健康「设备 → 授权管理」中允许本应用；然后在 App 里选歌并推送到手环；手环端通过 `@system.interconnect` 接收并写入本地曲库。
    - 详细协议与限制见 `interconnect/docs/`。
-4. 手环系统设置里配对蓝牙耳机后，打开播放器播放；耳机按键通过 AVRCP 转发给应用。
+5. 手环系统设置里配对蓝牙耳机后，打开播放器播放；耳机按键通过 AVRCP 转发给应用。
 
 > 第三方快应用没有经典蓝牙扫描/配对 API；配对必须由手环系统原生耳机页或「多端联动 → 连接设备」完成（见 `docs/INTERCONNECT_AND_DIAG.md`）。
 
@@ -59,6 +64,7 @@ cd interconnect/band && npm install && npm run build
 
 # 自检 RPK
 cd diag && npm install && npx aiot build
+cd diag-audio && npm install && npx aiot build
 
 # 打包器 APK（需 Android SDK 34）
 cd phone && ANDROID_HOME=/opt/android-sdk ./build.sh

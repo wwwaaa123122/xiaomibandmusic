@@ -1,0 +1,60 @@
+<template>
+  <div class="page">
+    <text class="h1">Vela 音频自检</text>
+    <text class="line">{{audioText}}</text>
+    <text class="line">{{fileText}}</text>
+    <text class="line">{{storageText}}</text>
+    <text class="note">能打开本页 = 声明 system.audio 不会导致启动失败</text>
+  </div>
+</template>
+
+<script>
+export default {
+  data: {
+    audioText: 'audio: 检测中…',
+    fileText: 'file: 检测中…',
+    storageText: 'storage: 检测中…'
+  },
+  onInit() {
+    var a = null
+    try { a = require('@system.audio') } catch (e) { a = null }
+    this.audioText = 'audio: ' + (a ? 'OK' : '不可用')
+    var f = null
+    try { f = require('@system.file') } catch (e) { f = null }
+    this.fileText = 'file: ' + (f ? 'OK' : '不可用')
+    var s = null
+    try { s = require('@system.storage') } catch (e) { s = null }
+    this.storageText = 'storage: ' + (s ? 'OK' : '不可用')
+    console.log('[VelaDiagAudio] audio=' + !!a + ' file=' + !!f + ' storage=' + !!s)
+  }
+}
+</script>
+
+<style>
+.page {
+  width: 336px;
+  height: 480px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+  background-color: #101018;
+}
+.h1 {
+  font-size: 24px;
+  color: #f24b6a;
+  margin-bottom: 16px;
+}
+.line {
+  font-size: 18px;
+  color: #ffffff;
+  line-height: 30px;
+}
+.note {
+  font-size: 13px;
+  color: #9aa0b0;
+  text-align: center;
+  margin-top: 18px;
+  line-height: 20px;
+}
+</style>

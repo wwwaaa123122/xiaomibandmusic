@@ -11,3 +11,5 @@ interconnect/band/dist/
 diag/build/
 diag/dist/
 .temp_*/
+diag-audio/build/
+diag-audio/dist/
