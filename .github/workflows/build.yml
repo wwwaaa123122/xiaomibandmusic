@@ -66,7 +66,7 @@ jobs:
       - name: Verify RPKs
         run: |
           node tools/verify_rpk.js watch/dist/com.velamusic.band9pro.debug.1.0.0.rpk
-          node tools/verify_rpk.js interconnect/band/dist/com.velamusic.band.debug.1.0.0.rpk
+          node tools/verify_rpk.js interconnect/band/dist/com.velamusic.band.debug.1.0.1.rpk
           node tools/verify_rpk.js diag/dist/com.velamusic.diag.debug.1.0.0.rpk
 
       - uses: actions/upload-artifact@v4
