@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var autoRetry = 0
     private var attachStarted = false
+    private var connectSeq = 0
 
     // ---------------- 启动 ----------------
 
@@ -116,20 +117,30 @@ class MainActivity : AppCompatActivity() {
 
     private fun connect() {
         mainHandler.removeCallbacksAndMessages(null)
+        val seq = ++connectSeq
         attachStarted = false
         pusher = null
+        node = null
         b.btnRetry.isEnabled = false
         b.tvDevice.text = "检测中…"
         b.tvDevice.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
         b.tvStorage.text = "正在查找已连接的手环…"
+        // 某些机型/未安装小米运动健康时 SDK 的 Task 可能永不回调，超时后给出提示并允许重试
+        mainHandler.postDelayed({
+            if (seq == connectSeq && node == null) {
+                onNoNode("查询手环超时（请确认小米运动健康已连接手环）")
+            }
+        }, 6000)
         try {
             repo.discoverNodes().callback(
                 onSuccess = { nodes ->
+                    if (seq != connectSeq) return@callback
                     val n = nodes.firstOrNull()
                     if (n == null) {
                         onNoNode("未发现已连接的手环")
                         return@callback
                     }
+                    mainHandler.removeCallbacksAndMessages(null)
                     autoRetry = 0
                     node = n
                     setDevice(n.name.ifEmpty { n.id }, R.color.ok)
@@ -138,6 +149,7 @@ class MainActivity : AppCompatActivity() {
                     authorize(n)
                 },
                 onFailure = { e ->
+                    if (seq != connectSeq) return@callback
                     onNoNode("发现设备失败：${e.message}")
                 }
             )

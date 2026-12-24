@@ -148,11 +148,12 @@ jobs:
             sleep 8
             adb shell uiautomator dump /sdcard/ui.xml || true
             adb pull /sdcard/ui.xml ui.xml || true
-            {
-              echo "### UI text"
-              python3 tools/parse_uiautomator.py ui.xml || true
-              echo "### crash log"
-              adb logcat -d -s AndroidRuntime:E | tail -40 || true
-              echo "### top activity"
-              adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tail -5 || true
-            } | tee -a "$GITHUB_STEP_SUMMARY"
+            python3 tools/parse_uiautomator.py ui.xml | tee -a "$GITHUB_STEP_SUMMARY" || true
+            echo "### tap retry" | tee -a "$GITHUB_STEP_SUMMARY"
+            adb shell input tap 175 520 || true
+            sleep 3
+            adb shell uiautomator dump /sdcard/ui2.xml || true
+            adb pull /sdcard/ui2.xml ui2.xml || true
+            python3 tools/parse_uiautomator.py ui2.xml | tee -a "$GITHUB_STEP_SUMMARY" || true
+            adb logcat -d -s AndroidRuntime:E | tail -40 | tee -a "$GITHUB_STEP_SUMMARY" || true
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tail -5 | tee -a "$GITHUB_STEP_SUMMARY" || true
