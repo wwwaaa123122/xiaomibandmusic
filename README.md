@@ -25,6 +25,11 @@
    - 在表盘里用 `os.execute` / `io.open` 探测 `bttool`、`pm`、`/data`、`df` 等，
      用于验证“Lua 表盘 → shell → 安装/启动播放器 + 蓝牙配对”的 Azki 同款路线。
    - 详见 `watchface-probe/README.md`。
+6. **`watchface-firefly/`（流萤主题 Lua 表盘，含 AOD）**
+   - 336×480 n67 表盘：右上时间（含秒）+ 日期 + 星期，左上运动，左下设置，右下卡路里/步数。
+   - 点击时钟→闹钟、点击秒→计时器、左上→运动、左下→设置（原生 `Sec[9]` 热区）。
+   - 支持 150ms 亮屏淡入与青/金色原生息屏显示 AOD；产物 `dist/vela_firefly.bin`（约 468 KB）。
+   - 源码、素材、预览与说明见 `watchface-firefly/README.md`。
 
 > 仅用于互操作与安全研究，不包含 Azki 付费资源，也不提供绕过付费授权的方法。
 
@@ -41,6 +46,7 @@ diag/                      最小自检快应用
 firmware/                  n67 3.1.190 AP 原厂/修补镜像（源格式 + flash 格式）
 firmware-flasher/          Android 固件刷写 App（Kotlin + 原生 UI + BLE lcproto）
 watchface-probe/           自制 Lua 表盘探针（os.execute/bttool/pm 验证）
+watchface-firefly/         流萤主题 Lua 表盘（主屏 + AOD + 原生跳转热区）
 dist/                      所有预构建安装包（RPK + APK + Lua 表盘 .bin）
 tools/                     RPK 校验/签名参考器、AMZ1 工具、固件修补与 lcproto 刷写工具
 docs/                      逆向报告、真机测试计划、原生固件修补说明等
@@ -97,6 +103,10 @@ cd interconnect/phone && gradle :app:assembleDebug
 
 # 固件刷写 App（需 JDK 17 + Android SDK 35 + Gradle 8.5）
 cd firmware-flasher && gradle :app:assembleDebug
+
+# 流萤表盘（纯 Python + Pillow；生成 dist/vela_firefly.bin）
+python3 watchface-firefly/build_face.py
+python3 watchface-firefly/verify_face.py dist/vela_firefly.bin
 ```
 
 CI（`.github/workflows/build.yml`）会自动构建以上全部 RPK 与 APK 并上传 artifact。
@@ -109,6 +119,7 @@ CI（`.github/workflows/build.yml`）会自动构建以上全部 RPK 与 APK 并
   - `band9pro` 播放 `demo.mp3`、`track_001.mp3` 成功（`PREPARED/STARTED`，时长/进度正常）；
   - `band`（互联接收端）播放 `demo.wav` 成功；修复了首次点播放 `audio.src` 为空、SVG 图标不加载、歌单异步加载后列表不刷新等问题。
 - **Android 模拟器**：`.github/workflows/build.yml` 的 `android-test` job 在 GitHub Actions（Ubuntu + KVM）上用 API 28 x86_64 模拟器安装并启动 `VelaMusic.apk`，通过 `uiautomator dump` 检查界面文本、确认无崩溃（结果见 job 的 Step Summary）。
+- **流萤表盘**：Vela 模拟器加载 `120917399902` 主屏与 AOD 正常；点击热区实测分别打开 `com.xiaomi.miwear.sports` / `alarm` / `timer` / `settings`；`verify_face.py` 结构校验通过，截图与日志见 `watchface-firefly/README.md`。
 - 手机 ↔ 手环的真实 interconnect 握手仍需真机 + 小米运动健康（模拟器内没有 Mi Fitness 服务与手环）。
 
 ## 关键发现（固件逆向）
