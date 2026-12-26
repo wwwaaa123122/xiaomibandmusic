@@ -1,6 +1,7 @@
 -- Vela Lua probe watchface for Xiaomi Band 9 Pro (n67, 3.1.190)
--- Safe version: shell commands run in the background via `sh -c '...' &`,
--- and a timer polls for the __DONE__ marker, so the UI never blocks.
+-- v3: n67 firmware only ships /bin/nsh (no /bin/sh), so never use `sh -c`.
+-- Run each nsh command directly in the background with `&`, then poll its
+-- output file from a 120ms LVGL timer. The Lua/UI thread never blocks.
 local lvgl = require("lvgl")
 
 local function make_font(size)
@@ -27,7 +28,7 @@ root:clear_flag(lvgl.FLAG.SCROLLABLE)
 root:add_flag(lvgl.FLAG.EVENT_BUBBLE)
 
 local title_opts = {
-  text = "Vela Lua Probe",
+  text = "Vela Lua Probe v3",
   text_color = 0xFFFFFF,
   align = { type = lvgl.ALIGN.TOP_MID, x_ofs = 0, y_ofs = 12 },
 }
@@ -37,7 +38,7 @@ title:clear_flag(lvgl.FLAG.CLICKABLE)
 title:add_flag(lvgl.FLAG.EVENT_BUBBLE)
 
 local status_opts = {
-  text = "点击「开始探测」\n命令在后台执行，不会卡住界面\n结果保存到 /data/vela_probe_result.txt",
+  text = "点击「开始探测」\n共 6 项：uname / ls /data / df\nls /bin / bttool state / pm\n后台执行，不卡界面",
   text_color = 0xC8D3E6,
   width = W - 24,
   height = H - 140,
@@ -87,12 +88,15 @@ local function now_ms()
   return math.floor(os.clock() * 1000)
 end
 
+-- Direct nsh commands. On n67 there is /bin/nsh but no /bin/sh, so `sh -c`
+-- fails silently and creates no output file. `&` is nsh's background syntax.
 local tests = {
-  { name = "UNAME", cmd = "uname -a", timeout = 2500 },
-  { name = "BTTOOL_STATE", cmd = "bttool state", timeout = 3500 },
-  { name = "PM", cmd = "pm", timeout = 2500 },
-  { name = "LS_DATA", cmd = "ls /data", timeout = 2500 },
-  { name = "DF", cmd = "df", timeout = 2500 },
+  { name = "UNAME", cmd = "uname -a", timeout = 1500 },
+  { name = "LS_DATA", cmd = "ls /data", timeout = 1500 },
+  { name = "DF", cmd = "df", timeout = 1500 },
+  { name = "LS_BIN", cmd = "ls /bin", timeout = 1500 },
+  { name = "BTTOOL_STATE", cmd = "bttool state", timeout = 1500 },
+  { name = "PM", cmd = "pm", timeout = 1500 },
 }
 
 local running = false
@@ -101,7 +105,9 @@ local phase = "idle"
 local started = 0
 local current_test = nil
 local current_path = nil
+local last_content = nil
 local results = {}
+local exec_info = {}
 
 local function show_results()
   local shown = table.concat(results, "\n")
@@ -116,6 +122,9 @@ local function finish_probe()
     "loadfile: " .. type(loadfile),
     "screen: " .. tostring(W) .. "x" .. tostring(H),
   }
+  if #exec_info > 0 then
+    header[#header + 1] = "exec: " .. table.concat(exec_info, " | ")
+  end
   local full = table.concat(header, "\n") .. "\n" .. table.concat(results, "\n")
   local f = io.open("/data/vela_probe_result.txt", "wb")
   if f then
@@ -138,28 +147,42 @@ local function probe_tick()
     end
     current_test = tests[index]
     current_path = "/tmp/vela_probe_" .. current_test.name .. ".txt"
-    local cmd = "sh -c '" .. current_test.cmd .. " > " .. current_path ..
-      "; echo __DONE__ >> " .. current_path .. "' &"
-    local ok, err = pcall(os.execute, cmd)
+    local cmd = current_test.cmd .. " > " .. current_path .. " &"
+    local ok, a, b, c = pcall(os.execute, cmd)
     if not ok then
-      results[#results + 1] = "---" .. current_test.name .. "---\n(execute error: " .. tostring(err) .. ")"
+      results[#results + 1] = "---" .. current_test.name .. "---\n(execute error: " .. tostring(a) .. ")"
       index = index + 1
       return
     end
+    if #exec_info < 6 then
+      exec_info[#exec_info + 1] = current_test.name .. "=" .. tostring(a)
+    end
     started = now
+    last_content = nil
     phase = "wait"
     status:set({ text = "正在探测 " .. current_test.name .. " ...\n\n" .. table.concat(results, "\n") })
   elseif phase == "wait" then
     local content = read_file(current_path)
-    local done = content ~= nil and content:find("__DONE__", 1, true) ~= nil
-    local timedout = (now - started) > current_test.timeout
-    if done or timedout then
-      local out = content or ""
-      out = out:gsub("__DONE__%s*$", "")
-      if not done then
-        if out == "" then out = "(timeout)" else out = out .. "\n(timeout)" end
+    local elapsed = now - started
+    local finished = false
+    if content ~= nil and #content > 0 then
+      if last_content == content then
+        finished = true
+      else
+        last_content = content
       end
-      results[#results + 1] = "---" .. current_test.name .. "---\n" .. out:gsub("\r", "")
+    end
+    if finished or elapsed > current_test.timeout then
+      local out = content
+      if out == nil then
+        out = "(timeout: no output file)"
+      elseif #out == 0 then
+        out = "(no stdout: file created empty; command launched in background)"
+      else
+        out = out:gsub("\r", "")
+        if not finished then out = out .. "\n(timeout)" end
+      end
+      results[#results + 1] = "---" .. current_test.name .. "---\n" .. out
       index = index + 1
       phase = "idle"
       show_results()
@@ -182,7 +205,8 @@ local function start_probe()
   index = 1
   phase = "idle"
   results = {}
-  status:set({ text = "探测中（后台执行，不会卡住界面）..." })
+  exec_info = {}
+  status:set({ text = "探测中（直接 nsh 后台执行，不卡界面）..." })
   timer:resume()
 end
 

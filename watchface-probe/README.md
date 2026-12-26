@@ -11,17 +11,21 @@ Lua 表盘的实际能力，为后续“Lua 表盘安装/启动播放器 + 调�
 ## 它做什么
 
 1. 表盘启动后只显示初始界面，**不会自动执行任何命令**；点击底部「开始探测」按钮后开始探测。
-   - 所有 shell 命令都通过 `sh -c '... > /tmp/xxx; echo __DONE__ >> /tmp/xxx' &` 在**后台执行**，
-     由 120ms 周期的 LVGL Timer 轮询 `__DONE__` 标记（带 2.5–3.5 秒超时）；
-     即使某条命令卡住，Lua 主线程也不会阻塞，界面仍可操作/重启。
-2. 探测内容：
+   - 所有 shell 命令都直接按 nsh 后台语法 `命令 > /tmp/xxx &` 执行，
+     由 120ms 周期的 LVGL Timer 轮询输出文件（每项超时 1.5 秒）；
+     即使某条命令卡住或没有 stdout，Lua 主线程也不会阻塞，界面仍可操作/重启。
+   - **注意**：n67 固件只有 `/bin/nsh`，没有 `/bin/sh`，所以不能使用 `sh -c '...'`；
+     v2 因为用了 `sh -c` 导致真机全部 timeout，v3 已改为直接 nsh 命令。
+2. 共 6 个探测项（另加 4 行环境信息）：
    - `type(os.execute)` / `type(io.open)` / `type(loadfile)`
    - 屏幕分辨率 `lvgl.HOR_RES()` × `lvgl.VER_RES()`
-   - `uname -a`
-   - `bttool state`
-   - `pm`
-   - `ls /data`
-   - `df`
+   - `UNAME`: `uname -a`
+   - `LS_DATA`: `ls /data`
+   - `DF`: `df`
+   - `LS_BIN`: `ls /bin`（确认真机是否有 `/bin/sh` 及可用命令）
+   - `BTTOOL_STATE`: `bttool state`（输出可能走 stderr，nsh 不支持 `2>&1`；
+     若文件为空会显示 `(no stdout...)` 而不是 timeout）
+   - `PM`: `pm`（同上）
 3. 结果写入 `/data/vela_probe_result.txt`，并在表盘上显示前约 1200 字符（完整内容在文件里）。
 4. 探测结果用于确认：
    - Lua 表盘是否真的能 `os.execute` 调 NuttX shell；
@@ -67,7 +71,7 @@ python3 watchface-probe/build_face.py
 3. 选择本地安装表盘 → 选 `dist/vela_lua_probe.bin`。
    - 若工具提示“自定义表盘 ID”，选择自定义 ID（本文件头部 ID 已是 `120917399901`，不会覆盖原表盘）。
    - 若提示文件名/格式无效，确认选择的是 `.bin` 文件且不是整个文件夹。
-4. 安装完成后在手环表盘列表选择新安装的 `Vela Lua Probe` 表盘；等待自动探测或点击「开始探测」。
+4. 安装完成后在手环表盘列表选择新安装的 `Vela Lua Probe v3` 表盘，点击「开始探测」。
 5. 把屏幕显示的结果（或截图）发出来；完整结果在 `/data/vela_probe_result.txt`。
 
 ## 模拟器验证
@@ -76,8 +80,10 @@ python3 watchface-probe/build_face.py
 
 - Lua 脚本成功加载并显示探针 UI；
 - `os.execute` / `io.open` / `loadfile` 均为 `function`；
-- 后台命令 + Timer 轮询成功执行 `uname`/`ls /data`/`df` 并读取输出，生成
-  `/data/vela_probe_result.txt`；`bttool state`/`pm` 在模拟器上后台超时但 UI 保持响应；
+- 直接 nsh 后台命令 + Timer 轮询成功执行 6 项测试：
+  `uname -a`、`ls /data`、`df`、`ls /bin` 输出正常写入结果文件；
+  `bttool state` / `pm` 在模拟器上 stdout 为空（输出走 stderr，nsh 不支持 `2>&1`），
+  显示 `(no stdout...)`，UI 全程保持响应；
 - 清空底包原生 section 后 UI 不再被原生表盘元素遮挡。
 
 ## 下一步
