@@ -13,3 +13,5 @@ diag/dist/
 .temp_*/
 diag-audio/build/
 diag-audio/dist/
+__pycache__/
+*.pyc

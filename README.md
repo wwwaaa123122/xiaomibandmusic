@@ -12,6 +12,11 @@
 3. **`diag/` + `diag-audio/`（自检快应用）**
    - `diag`：不声明任何系统 feature 的极简快应用，用于判断「无法打开」是安装/打包问题还是 feature 兼容问题。
    - `diag-audio`：声明并探测 `system.audio / system.file / system.storage`，页面直接显示各模块是否可用。
+4. **`firmware/` + `tools/`（原生固件载荷修补，高风险）**
+   - 修补 n67 3.1.190 的 `vela_ap.bin`，修复 `navigate_app` 丢弃低 16 位 page id 的缺陷，
+     使 `native://com.xiaomi.miwear.settings/bluetooth` 能打开隐藏蓝牙页 `0x00160002`。
+   - 通过 BLE lcproto 服务写入 `/dev/flash_ap`；提供 Web Bluetooth 页面、Python CLI、
+     Node 库与可复现修补脚本，含原厂 flash 镜像用于恢复。详见 `docs/NATIVE_FIRMWARE_PATCH.md`。
 
 > 仅用于互操作与安全研究，不包含 Azki 付费资源，也不提供绕过付费授权的方法。
 
@@ -25,9 +30,10 @@ interconnect/
   phone/                   Android 互联发送端（Kotlin + xms-wearable-lib 1.4）
   docs/ tools/             旧版互联方案的架构/协议/工具
 diag/                      最小自检快应用
+firmware/                  n67 3.1.190 AP 原厂/修补镜像（源格式 + flash 格式）
 dist/                      所有预构建安装包（RPK + APK）
-tools/                     RPK 校验/签名参考器、AMZ1 工具
-docs/                      逆向报告、真机测试计划等
+tools/                     RPK 校验/签名参考器、AMZ1 工具、固件修补与 lcproto 刷写工具
+docs/                      逆向报告、真机测试计划、原生固件修补说明等
 testdata/                  测试音频
 ```
 
@@ -52,6 +58,8 @@ testdata/                  测试音频
 5. 手环系统设置里配对蓝牙耳机后，打开播放器播放；耳机按键通过 AVRCP 转发给应用。
 
 > **注意（n67 3.1.190 实测逆向）**：固件里的原生蓝牙耳机页（settings app 隐藏页 `bluetooth`，page id `0x00160002`）没有设置菜单入口，且固件 `native://` / `jumpApp` 只打开 app 默认页，纯 RPK 无法拉起该页；详见 `docs/INTERCONNECT_AND_DIAG.md` 第 5 节。
+>
+> **原生固件修补方案**：`firmware/vela_ap_3.1.190_btfix_flash.bin` 已修复该跳转缺陷，可通过 lcproto 写入 `/dev/flash_ap`；刷写工具与恢复镜像见 `docs/NATIVE_FIRMWARE_PATCH.md`。刷机有风险，请先阅读文档并用 `--dry-run` 探测。
 
 ## 构建
 

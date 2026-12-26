@@ -157,7 +157,11 @@ const fn = mod && (mod.jumpApp || mod.default);
 
 并在 `manifest.json` 的 `features` 中声明 `{ "name": "jumpApp" }`（n67 固件 `@aiot/feature` 表里有 `jumpApp` 模块）。同时 `bt.ux` 优先尝试 `router.push({ uri: "native://..." })`，再回退 `jumpApp`。`band9pro` RPK 与打包器模板已重新构建。
 
-### 5.4 下一步可行路线
+### 5.4 后续路线（已实现原生固件修补方案）
 
-1. **原生/特权路线**：用 Lua 表盘（需 EasyFace 编译 `.face` 并通过 Gadgetbridge / 表盘自定义工具安装）执行 `os.execute("bttool ...")` 直接做经典蓝牙扫描/配对/连接，再用 RPK 的 `@system.audio` 播放；或按 Azki 的方式做原生固件载荷/修补（AzkiDeck APK 内含 `n67_vela_ap` rescue 镜像与 `/dev/flash_ap` 相关代码，说明其播放器是原生固件级方案，不是纯 RPK）。
+1. **原生/特权路线（已实现）**：`tools/patch_firmware.py` 从官方 AP 镜像生成修补镜像，
+   修复 `navigate_app` 只取 app id 的问题，使 `native://com.xiaomi.miwear.settings/bluetooth`
+   可直接打开 page id `0x00160002`；`firmware/vela_ap_3.1.190_btfix_flash.bin` 为 flash 变体，
+   可通过 BLE lcproto 写入 `/dev/flash_ap`。刷写工具、恢复镜像、风险说明见
+   `docs/NATIVE_FIRMWARE_PATCH.md`（高风险，仅限 n67 3.1.190）。
 2. 若只使用 RPK：只能完成本地曲库/播放/AVRCP 控制，蓝牙耳机配对必须在系统侧已有入口或已完成配对。

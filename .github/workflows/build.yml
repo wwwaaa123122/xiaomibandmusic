@@ -69,6 +69,20 @@ jobs:
           node tools/verify_rpk.js interconnect/band/dist/com.velamusic.band.debug.1.0.1.rpk
           node tools/verify_rpk.js diag/dist/com.velamusic.diag.debug.1.0.0.rpk
 
+      - name: Verify firmware patch and lcproto flasher (mock BLE)
+        run: |
+          python3 tools/patch_firmware.py \
+            --stock firmware/vela_ap_3.1.190_stock.bin \
+            --out-flash /tmp/repro_flash.bin \
+            --out-src /tmp/repro_src.bin \
+            --out-stock-flash /tmp/repro_stock_flash.bin
+          cmp /tmp/repro_flash.bin firmware/vela_ap_3.1.190_btfix_flash.bin
+          cmp /tmp/repro_src.bin firmware/vela_ap_3.1.190_btfix_src.bin
+          cmp /tmp/repro_stock_flash.bin firmware/vela_ap_3.1.190_stock_flash.bin
+          node tools/test_flasher.js
+          python3 tools/flash_ap.py --self-test \
+            --image firmware/vela_ap_3.1.190_btfix_flash.bin
+
       - uses: actions/upload-artifact@v4
         with:
           name: xiaomibandmusic-release
@@ -77,6 +91,7 @@ jobs:
             interconnect/band/dist/*.rpk
             diag/dist/*.rpk
             phone/dist/*.apk
+            firmware/*.bin
 
   interconnect-phone:
     runs-on: ubuntu-latest
