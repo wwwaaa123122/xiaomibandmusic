@@ -60,6 +60,9 @@ testdata/                  测试音频
 > **注意（n67 3.1.190 实测逆向）**：固件里的原生蓝牙耳机页（settings app 隐藏页 `bluetooth`，page id `0x00160002`）没有设置菜单入口，且固件 `native://` / `jumpApp` 只打开 app 默认页，纯 RPK 无法拉起该页；详见 `docs/INTERCONNECT_AND_DIAG.md` 第 5 节。
 >
 > **原生固件修补方案**：`firmware/vela_ap_3.1.190_btfix_flash.bin` 已修复该跳转缺陷，可通过 lcproto 写入 `/dev/flash_ap`；刷写工具与恢复镜像见 `docs/NATIVE_FIRMWARE_PATCH.md`。刷机有风险，请先阅读文档并用 `--dry-run` 探测。
+>
+> 在线 Web Bluetooth 刷写页（HTTPS，Android Chrome / 桌面 Chrome / Edge 可直接打开）：
+> <https://wwwaaa123122.github.io/xiaomibandmusic/tools/flash_ap.html>
 
 ## 构建
 

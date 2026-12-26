@@ -330,7 +330,10 @@ async def find_device(address, name, timeout=8.0):
     from bleak import BleakScanner
 
     print(f"扫描 BLE 设备（{timeout:.0f}s）...")
-    devices = await BleakScanner.discover(timeout=timeout, service_uuids=[SERVICE_UUID])
+    try:
+        devices = await BleakScanner.discover(timeout=timeout, service_uuids=[SERVICE_UUID])
+    except Exception:  # 某些 bleak/BlueZ 版本不支持按 service_uuids 过滤
+        devices = []
     if not devices:
         devices = await BleakScanner.discover(timeout=timeout)
     for d in devices:

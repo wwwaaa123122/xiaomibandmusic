@@ -191,7 +191,11 @@ lcproto 实现（`0xC122076` 附近）。
 ### 5.1 Web Bluetooth 页面 `tools/flash_ap.html`（推荐手机/桌面 Chrome/Edge）
 
 1. 必须通过 **HTTPS** 或 **http://localhost** 打开（Web Bluetooth 安全上下文要求）。
-   例如在仓库根目录执行 `python3 -m http.server 8080`，在电脑 Chrome 打开
+   仓库已启用 GitHub Pages，可直接用手机/电脑 Chrome 或 Edge 打开：
+
+   <https://wwwaaa123122.github.io/xiaomibandmusic/tools/flash_ap.html>
+
+   本地运行也可在仓库根目录执行 `python3 -m http.server 8080`，在电脑 Chrome 打开
    `http://localhost:8080/tools/flash_ap.html`（Android 手机访问电脑的局域网 HTTP
    地址不是安全上下文，需用 HTTPS / GitHub Pages，或改用下方 Python 工具）。
 2. 页面顶部选择「加载修补镜像（btfix_flash）」或手动选择
