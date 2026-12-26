@@ -186,9 +186,41 @@ lcproto 实现（`0xC122076` 附近）。
 
 ## 5. 刷写工具
 
-仓库提供三套等价实现（协议相同）：
+仓库提供四套等价实现（协议相同）：
 
-### 5.1 Web Bluetooth 页面 `tools/flash_ap.html`（推荐手机/桌面 Chrome/Edge）
+### 5.1 Android App `firmware-flasher/`（推荐真机使用）
+
+独立 APK：`dist/VelaFirmwareFlasher.apk`（包名 `com.velamusic.flasher`，应用名
+「Vela 固件刷写」，minSdk 24 / targetSdk 34，约 11 MB）。
+
+- 内置修补镜像 `btfix_flash` 与原厂恢复镜像 `stock_flash`（构建时从 `firmware/` 拷贝，
+  运行时校验自检头与 SHA-256）。
+- 自带 BLE 扫描/连接/GATT 通知/写队列；连接后 `requestMtu(517)`，写分片取
+  `clamp(mtu-3, 20, 490)`，被拒绝自动降到 20。
+- UI 提供镜像选择、设备列表、风险确认、进度条、协议日志与「协议自测（mock 设备）」。
+- 首次扫描会按系统版本申请权限：Android 12+ 为「附近设备/蓝牙」权限，
+  Android 11 及以下为定位权限。
+- 刷写流程与 `tools/flasher.js` / `tools/flash_ap.py` 一致；探测 `/dev/flash_ap` 失败
+  会直接中止，不发送写入命令。
+
+使用步骤：
+
+1. 安装 `dist/VelaFirmwareFlasher.apk`；
+2. 等待镜像自检通过（恢复原厂时切换到原厂镜像）；
+3. 可先点「协议自测（mock 设备，不连手环）」验证 App 逻辑；
+4. 点「扫描手环」，在列表中选择手环并等待 `lcproto 服务就绪`；
+5. 勾选风险确认 →「开始刷入 /dev/flash_ap」，等待日志出现
+   `发送结束 ... completed=true` 与手环重启。
+
+构建：
+
+```bash
+cd firmware-flasher
+ANDROID_HOME=/opt/android-sdk gradle :app:assembleDebug
+cp app/build/outputs/apk/debug/app-debug.apk ../dist/VelaFirmwareFlasher.apk
+```
+
+### 5.2 Web Bluetooth 页面 `tools/flash_ap.html`（手机/桌面 Chrome/Edge）
 
 1. 必须通过 **HTTPS** 或 **http://localhost** 打开（Web Bluetooth 安全上下文要求）。
    仓库已启用 GitHub Pages，可直接用手机/电脑 Chrome 或 Edge 打开：
@@ -212,7 +244,7 @@ lcproto 实现（`0xC122076` 附近）。
 > 页面需要能读取 `firmware/*.bin`（同源 HTTP 服务）；也可以直接用文件选择器选择本地
 > 镜像文件，此时无需 HTTP 提供 bin 文件（但页面本身仍需 HTTPS/localhost）。
 
-### 5.2 Python + bleak CLI `tools/flash_ap.py`
+### 5.3 Python + bleak CLI `tools/flash_ap.py`
 
 ```bash
 pip install bleak
@@ -239,12 +271,12 @@ python3 tools/flash_ap.py --name FAC \
 `--write-chunk` 默认 180，写失败会自动降到 20。工具会拒绝 0x000 不是
 `1cec57be` 的镜像（除非显式加 `--allow-non-flash-magic`，不建议）。
 
-### 5.3 Node 库 `tools/lcproto.js` + `tools/flasher.js`
+### 5.4 Node 库 `tools/lcproto.js` + `tools/flasher.js`
 
 供 Web 页面和自动化测试使用；`tools/test_flasher.js` 用 mock 设备模拟 BLE 分片、
 `311` CRC 重发、`320` 完成与重启命令。
 
-### 5.4 自测（不需要手环）
+### 5.5 自测（不需要手环）
 
 ```bash
 node tools/test_flasher.js
@@ -252,12 +284,15 @@ python3 tools/flash_ap.py --self-test
 python3 tools/patch_firmware.py --stock firmware/vela_ap_3.1.190_stock.bin \
   --out-flash /tmp/repro_flash.bin --out-src /tmp/repro_src.bin \
   --out-stock-flash /tmp/repro_stock_flash.bin
+# Android App 自测：启动时加 --ez self_test true，或点 App 内“协议自测”按钮
+adb shell am start -n com.velamusic.flasher/.MainActivity --ez self_test true
 ```
 
 已验证：
 
 - 四个镜像的 sha256、自检 CRC、magic 均符合预期；
-- mock 设备完整接收 7775288 字节（1736 块），逐字节与输入镜像一致；
+- Node/Python/Android App（JVM mock 与 CI 模拟器）均完整接收 7775288 字节（1736 块），
+  逐字节与输入镜像一致；
 - 注入单块 CRC 错误时触发 `311` 重发并最终成功；
 - 镜像损坏 / 路径探测失败时不会写入任何数据。
 
