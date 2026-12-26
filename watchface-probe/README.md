@@ -10,7 +10,10 @@ Lua 表盘的实际能力，为后续“Lua 表盘安装/启动播放器 + 调�
 
 ## 它做什么
 
-1. 表盘启动后约 1 秒自动执行一次探测；也可以点击底部「开始探测」按钮重新执行。
+1. 表盘启动后只显示初始界面，**不会自动执行任何命令**；点击底部「开始探测」按钮后开始探测。
+   - 所有 shell 命令都通过 `sh -c '... > /tmp/xxx; echo __DONE__ >> /tmp/xxx' &` 在**后台执行**，
+     由 120ms 周期的 LVGL Timer 轮询 `__DONE__` 标记（带 2.5–3.5 秒超时）；
+     即使某条命令卡住，Lua 主线程也不会阻塞，界面仍可操作/重启。
 2. 探测内容：
    - `type(os.execute)` / `type(io.open)` / `type(loadfile)`
    - 屏幕分辨率 `lvgl.HOR_RES()` × `lvgl.VER_RES()`
@@ -25,6 +28,13 @@ Lua 表盘的实际能力，为后续“Lua 表盘安装/启动播放器 + 调�
    - `bttool` 在 n67 3.1.190 上是否能正常初始化（而不是模拟器里的 create instance error）；
    - `pm` 用法/输出，为 `pm install` 安装播放器 RPK 做准备；
    - `/data` 目录与存储空间情况。
+
+> 如果之前版本（同步执行命令）点按钮后卡住：那只是表盘进程阻塞，固件没有被修改。
+> 强制重启手环后，用「表盘自定义工具」/AstroBox 删除或覆盖 `Vela Lua Probe` 表盘为新版即可；
+> 新版在真机上不会自动探测，不会再卡住。
+
+> 无头测试：若 `/data/vela_probe_auto` 文件存在，启动约 0.9 秒后会自动开始一次探测
+> （仅用于模拟器自动化验证；真机不会创建该文件）。
 
 ## 实现方式
 
@@ -66,7 +76,8 @@ python3 watchface-probe/build_face.py
 
 - Lua 脚本成功加载并显示探针 UI；
 - `os.execute` / `io.open` / `loadfile` 均为 `function`；
-- 成功执行 shell 命令并读取输出，生成 `/data/vela_probe_result.txt`；
+- 后台命令 + Timer 轮询成功执行 `uname`/`ls /data`/`df` 并读取输出，生成
+  `/data/vela_probe_result.txt`；`bttool state`/`pm` 在模拟器上后台超时但 UI 保持响应；
 - 清空底包原生 section 后 UI 不再被原生表盘元素遮挡。
 
 ## 下一步
