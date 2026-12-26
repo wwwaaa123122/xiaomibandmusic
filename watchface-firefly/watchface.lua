@@ -61,7 +61,7 @@ end
 local date_opts = {
   text = "----.--.-- ---",
   text_color = 0x68786E,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 48, y_ofs = 436 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 48, y_ofs = 444 },
 }
 if f_date then date_opts.text_font = f_date end
 local date_lbl = make_label(date_opts)
@@ -69,7 +69,7 @@ local date_lbl = make_label(date_opts)
 local time_opts = {
   text = "00:00",
   text_color = 0x1C2420,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 140), y_ofs = 396 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 140), y_ofs = 404 },
 }
 if f_time then time_opts.text_font = f_time end
 local time_lbl = make_label(time_opts)
@@ -77,7 +77,7 @@ local time_lbl = make_label(time_opts)
 local sec_opts = {
   text = ":00",
   text_color = 0xB08A3C,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 143, y_ofs = 414 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 143, y_ofs = 422 },
 }
 if f_sec then sec_opts.text_font = f_sec end
 local sec_lbl = make_label(sec_opts)
@@ -85,7 +85,7 @@ local sec_lbl = make_label(sec_opts)
 local cal_opts = {
   text = "--",
   text_color = 0x1C2420,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 397 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 405 },
 }
 if f_val then cal_opts.text_font = f_val end
 local cal_lbl = make_label(cal_opts)
@@ -93,7 +93,7 @@ local cal_lbl = make_label(cal_opts)
 local steps_opts = {
   text = "--",
   text_color = 0x1C2420,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 427 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 435 },
 }
 if f_val then steps_opts.text_font = f_val end
 local steps_lbl = make_label(steps_opts)

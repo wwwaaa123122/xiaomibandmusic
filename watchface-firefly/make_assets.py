@@ -175,15 +175,15 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
     # soft shadow above bottom bar
     sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sd = ImageDraw.Draw(sh)
-    for y in range(372, 392):
-        a = int(55 * ((y - 372) / 20) ** 1.5)
+    for y in range(380, 400):
+        a = int(55 * ((y - 380) / 20) ** 1.5)
         sd.line((0, y, W, y), fill=(30, 50, 40, a))
     base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(2)))
 
     # white rounded bottom bar
     bar = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     bd = ImageDraw.Draw(bar)
-    bd.rounded_rectangle((0, 390, W, 486), radius=24, fill=(250, 252, 247, 252))
+    bd.rounded_rectangle((0, 398, W, 486), radius=22, fill=(250, 252, 247, 252))
     base.alpha_composite(bar)
 
     # small white sport chip top-left
@@ -199,9 +199,9 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
     # dark icons on light surfaces
     icons = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     icons.alpha_composite(colorize(draw_icon_running(160).resize((22, 22), Image.LANCZOS), (34, 118, 108, 255)), (23, 25))
-    icons.alpha_composite(colorize(draw_icon_gear(160).resize((20, 20), Image.LANCZOS), (178, 136, 48, 255)), (14, 400))
-    icons.alpha_composite(colorize(draw_icon_flame(160).resize((16, 16), Image.LANCZOS), (220, 132, 54, 255)), (205, 400))
-    icons.alpha_composite(colorize(draw_icon_steps(160).resize((16, 16), Image.LANCZOS), (38, 126, 120, 255)), (205, 430))
+    icons.alpha_composite(colorize(draw_icon_gear(160).resize((20, 20), Image.LANCZOS), (178, 136, 48, 255)), (14, 408))
+    icons.alpha_composite(colorize(draw_icon_flame(160).resize((16, 16), Image.LANCZOS), (220, 132, 54, 255)), (205, 408))
+    icons.alpha_composite(colorize(draw_icon_steps(160).resize((16, 16), Image.LANCZOS), (38, 126, 120, 255)), (205, 438))
     base.alpha_composite(icons)
 
     d = ImageDraw.Draw(base)
@@ -210,8 +210,8 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
     f_unit = load_font(font_dir, "MiSans-Regular.ttf", 10)
     d.text((52, 27), "运动", font=f_label, fill=(34, 52, 44, 255))
     bb = d.textbbox((0, 0), "设置", font=f_set)
-    d.text((24 - (bb[2] - bb[0]) / 2 - bb[0], 427), "设置", font=f_set, fill=(74, 94, 84, 255))
-    for txt, y in [("千卡", 402), ("步", 432)]:
+    d.text((24 - (bb[2] - bb[0]) / 2 - bb[0], 435), "设置", font=f_set, fill=(74, 94, 84, 255))
+    for txt, y in [("千卡", 410), ("步", 440)]:
         bb = d.textbbox((0, 0), txt, font=f_unit)
         d.text((314 - (bb[2] - bb[0]) - bb[0], y), txt, font=f_unit, fill=(95, 112, 102, 255))
 
@@ -231,14 +231,14 @@ def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
         bb = d.textbbox((0, 0), txt, font=font)
         d.text((right - (bb[2] - bb[0]) - bb[0], y), txt, font=font, fill=fill)
 
-    time_y = 396
+    time_y = 404
     right_text("16:42", 140, time_y, f_time, (28, 36, 32, 255))
     ascent_t = f_time.getmetrics()[0]
     ascent_s = f_sec.getmetrics()[0]
     d.text((143, time_y + (ascent_t - ascent_s)), ":50", font=f_sec, fill=(176, 138, 60, 255))
-    d.text((48, 436), "2026.12.26 周六", font=f_date, fill=(104, 120, 110, 255))
-    right_text("328", 282, 397, f_val, (28, 36, 32, 255))
-    right_text("8654", 282, 427, f_val, (28, 36, 32, 255))
+    d.text((48, 444), "2026.12.26 周六", font=f_date, fill=(104, 120, 110, 255))
+    right_text("328", 282, 405, f_val, (28, 36, 32, 255))
+    right_text("8654", 282, 435, f_val, (28, 36, 32, 255))
     im.convert("RGB").save(out_path)
 
 
