@@ -253,11 +253,11 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
     d.rounded_rectangle((236, 96, 268, 99), radius=1.5, fill=GOLD)
 
     # bottom-right metric icons (baked, aligned with Lua value positions)
-    ic_flame = colorize(draw_icon_flame(160).resize((18, 18), Image.LANCZOS), GOLD_ICON)
-    ic_steps = colorize(draw_icon_steps(160).resize((18, 18), Image.LANCZOS), TEAL_ICON)
-    # values start at x=254, y=398 / y=430 (font 18, ascent=19 -> glyph top y+4)
-    base.alpha_composite(ic_flame, (230, 406))
-    base.alpha_composite(ic_steps, (230, 438))
+    ic_flame = colorize(draw_icon_flame(160).resize((20, 20), Image.LANCZOS), GOLD_ICON)
+    ic_steps = colorize(draw_icon_steps(160).resize((20, 20), Image.LANCZOS), TEAL_ICON)
+    # values start at x=254, y=397 / y=429 (font 20, ascent=21 -> glyph top y+5)
+    base.alpha_composite(ic_flame, (230, 401))
+    base.alpha_composite(ic_steps, (230, 433))
 
     base.convert("RGB").save(out_path)
     return base.convert("RGB")
@@ -269,7 +269,7 @@ def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
     f_date = load_font(font_dir, "MiSans-Demibold.ttf", 12)
     f_time = load_font(font_dir, "MiSans-Demibold.ttf", 34)
     f_sec = load_font(font_dir, "MiSans-Demibold.ttf", 16)
-    f_val = load_font(font_dir, "MiSans-Demibold.ttf", 18)
+    f_val = load_font(font_dir, "MiSans-Demibold.ttf", 20)
 
     # date right-aligned to 314, y=18 (height 30px hit-safe)
     date_txt = "2026.12.26 周六"
@@ -284,8 +284,8 @@ def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
     d.text((263, sec_y), ":50", font=f_sec, fill=GOLD)
 
     # bottom-right values left-aligned after baked icons
-    d.text((254, 400), "328", font=f_val, fill=FOREST)
-    d.text((254, 432), "8654", font=f_val, fill=FOREST)
+    d.text((254, 397), "328", font=f_val, fill=FOREST)
+    d.text((254, 429), "8654", font=f_val, fill=FOREST)
     im.convert("RGB").save(out_path)
 
 

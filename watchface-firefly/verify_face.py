@@ -8,11 +8,11 @@ from pathlib import Path
 
 MAGIC = 0x1234A55A
 EXPECTED_TAPS = [
-    ("tap_sport", "0100f31000000000", 8, 12, 88, 44),
-    ("tap_alarm_date", "0100831200000000", 156, 10, 168, 32),
-    ("tap_alarm_time", "0100831200000000", 156, 40, 104, 64),
-    ("tap_timer", "0100631200000000", 262, 40, 66, 64),
-    ("tap_settings", "0100631100000000", 8, 424, 88, 44),
+    ("tap_sport", "0100f31000000000", 4, 6, 102, 56),
+    ("tap_alarm_date", "0100831200000000", 150, 6, 178, 34),
+    ("tap_alarm_time", "0100831200000000", 144, 40, 116, 70),
+    ("tap_timer", "0100631200000000", 262, 40, 72, 70),
+    ("tap_settings", "0100631100000000", 4, 420, 102, 54),
 ]
 
 
@@ -46,7 +46,26 @@ def decode_410(blob: bytes) -> tuple[int, int]:
     return w, h
 
 
+def rects_overlap(a, b) -> bool:
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return not (ax + aw <= bx or bx + bw <= ax or ay + ah <= by or by + bh <= ay)
+
+
 def main(path: Path) -> None:
+    # native tap zones: inside 336x480 and mutually non-overlapping
+    for name, _code, x, y, w, h in EXPECTED_TAPS:
+        assert 0 <= x and 0 <= y and x + w <= 336 and y + h <= 480, (name, x, y, w, h)
+    for i in range(len(EXPECTED_TAPS)):
+        for j in range(i + 1, len(EXPECTED_TAPS)):
+            a, b = EXPECTED_TAPS[i], EXPECTED_TAPS[j]
+            assert not rects_overlap(a[2:], b[2:]), (a[0], b[0])
+    lua_buttons = {"cal_btn": (216, 388, 114, 42), "steps_btn": (216, 431, 114, 42)}
+    for name, r in lua_buttons.items():
+        assert 0 <= r[0] and 0 <= r[1] and r[0] + r[2] <= 336 and r[1] + r[3] <= 480, (name, r)
+        for tname, _c, x, y, w, h in EXPECTED_TAPS:
+            assert not rects_overlap(r, (x, y, w, h)), (name, tname)
+    assert not rects_overlap(lua_buttons["cal_btn"], lua_buttons["steps_btn"])
     d = path.read_bytes()
     assert struct.unpack_from("<I", d, 0)[0] == MAGIC
     assert d[0x16] == 1
@@ -89,8 +108,16 @@ def main(path: Path) -> None:
         assert ps == 20 + nl + dl
     assert "_lua/theme1/theme1.lua" in files and "_lua/theme1/bg.bin" in files
     lua = files["_lua/theme1/theme1.lua"].decode("utf-8")
-    for needle in ("pageOnResume", "ScreenStateChangedCB", "timeSecond", "healthStepCount", "healthCalorie"):
+    for needle in ("pageOnResume", "pageOnPause", "ScreenStateChangedCB", "timeSecond",
+                   "healthStepCount", "healthCalorie", "healthStepTarget", "healthCalorieTarget",
+                   "healthStepProgress", "healthCalorieProgress", "bg.bin",
+                   "START_OPA = 97", "FRAMES = 13", "PERIOD = 15", "MIN_OPA = 1",
+                   "park_veil", "arm_veil", "open_detail", "close_detail", "onClicked",
+                   "步数", "卡路里", "返回"):
         assert needle in lua, needle
+    assert "duration = 150" not in lua, "old 150ms black fade still present"
+    assert "make_tap_area(216, 388, 114, 42" in lua
+    assert "make_tap_area(216, 431, 114, 42" in lua
     bg = files["_lua/theme1/bg.bin"]
     hdr = struct.unpack_from("<I", bg, 0)[0]
     cf, w, h = hdr & 0x1F, (hdr >> 10) & 0x7FF, (hdr >> 21) & 0x7FF
@@ -129,6 +156,7 @@ def main(path: Path) -> None:
         assert secs1[s][0] > 0, s
     cnt13, off13 = secs1[3]
     assert cnt13 == 6
+    aod_max_rgb = 0
     for i in range(cnt13):
         eid, res, po, ps = struct.unpack_from("<4I", d, off13 + i * 16)
         payload = d[po : po + ps]
@@ -141,12 +169,22 @@ def main(path: Path) -> None:
             rawlen, raw = decode_rle(payload[pos : pos + ln])
             pos += ln
             assert rawlen == 1024 + lw * lh
+            pal = raw[:1024]
+            mx = 0
+            for k in range(0, 1024, 4):
+                b, g, r, a = pal[k : k + 4]
+                if a:
+                    mx = max(mx, r, g, b)
+            assert mx <= 165, (i, mx)
+            aod_max_rgb = max(aod_max_rgb, mx)
         assert pos == len(payload)
+    # brightest AOD digits are 255 * 0.62 = 158 after dimming (paired with START_OPA=97)
+    assert 150 <= aod_max_rgb <= 165, aod_max_rgb
 
     print("OK", path.name, len(d), "bytes")
     print("face_id", fid, "title", title, "preview", f"{pw}x{ph}")
     print("lua", len(lua.encode()), "bytes, bg", len(bg), "bytes, AOD lists", cnt13)
-    print("taps", [(n, c) for n, c, *_ in EXPECTED_TAPS])
+    print("taps", [(n, c) for n, c, *_ in EXPECTED_TAPS], "AOD max RGB", aod_max_rgb)
 
 
 if __name__ == "__main__":

@@ -35,13 +35,17 @@ APPS = {
 }
 
 # name, app, x, y, w, h  (absolute screen coordinates, 336x480 design)
+# Enlarged but still tight around each visual element; zones never overlap.
 TAPS = [
-    ("tap_sport", "sport", 8, 12, 88, 44),
-    ("tap_alarm_date", "alarm", 156, 10, 168, 32),
-    ("tap_alarm_time", "alarm", 156, 40, 104, 64),
-    ("tap_timer", "timer", 262, 40, 66, 64),
-    ("tap_settings", "settings", 8, 424, 88, 44),
+    ("tap_sport", "sport", 4, 6, 102, 56),
+    ("tap_alarm_date", "alarm", 150, 6, 178, 34),
+    ("tap_alarm_time", "alarm", 144, 40, 116, 70),
+    ("tap_timer", "timer", 262, 40, 72, 70),
+    ("tap_settings", "settings", 4, 420, 102, 54),
 ]
+
+# AOD first-frame brightness must match the main first frame: START_OPA=97.
+AOD_DIM_FACTOR = 0.62
 
 
 def align4(n: int) -> int:
@@ -200,6 +204,16 @@ def decode_rle_stream(stream: bytes) -> tuple[int, bytes]:
     return rawlen, bytes(out)
 
 
+def dim_palette_bgra(pal: bytes, factor: float) -> bytes:
+    """Scale RGB of a BGRA palette by factor, keeping alpha untouched."""
+    out = bytearray(pal)
+    for i in range(256):
+        out[i * 4 + 0] = max(0, min(255, round(out[i * 4 + 0] * factor)))
+        out[i * 4 + 1] = max(0, min(255, round(out[i * 4 + 1] * factor)))
+        out[i * 4 + 2] = max(0, min(255, round(out[i * 4 + 2] * factor)))
+    return bytes(out)
+
+
 def recolor_aod_lists(data: bytearray, aod_face_off: int = 0x148) -> None:
     """Recolor the template's native AOD digit sprites to Firefly teal/gold."""
     cnt3, off3 = struct.unpack_from("<II", data, aod_face_off + 8 + 3 * 8)
@@ -222,6 +236,7 @@ def recolor_aod_lists(data: bytearray, aod_face_off: int = 0x148) -> None:
             if len(raw) != 1024 + w * h:
                 raise ValueError(f"AOD list {row}: raw length {len(raw)} != {1024 + w * h}")
             pal = recolor_palette_bgra(raw[:1024], modes[row % len(modes)])
+            pal = dim_palette_bgra(pal, AOD_DIM_FACTOR)
             raw_new = pal + raw[1024:]
             comp = rle_compress_lvgl(raw_new)
             new_streams.append(
@@ -258,6 +273,7 @@ def recolor_aod_list_payload(payload: bytes, mode: str) -> bytes:
         if len(raw) != 1024 + w * h:
             raise ValueError(f"AOD list raw length {len(raw)} != {1024 + w * h}")
         pal = recolor_palette_bgra(raw[:1024], mode)
+        pal = dim_palette_bgra(pal, AOD_DIM_FACTOR)
         raw_new = pal + raw[1024:]
         comp = rle_compress_lvgl(raw_new)
         new_streams.append(
