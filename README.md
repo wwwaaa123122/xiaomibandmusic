@@ -18,6 +18,13 @@
    - Android App「Vela 固件刷写」（`dist/VelaFirmwareFlasher.apk`）内置修补/恢复镜像，
      通过 BLE lcproto 写入 `/dev/flash_ap`，带扫描/连接/进度/日志/mock 自测。
    - 另有 Web Bluetooth 页面、Python CLI、Node 库与可复现修补脚本；详见 `docs/NATIVE_FIRMWARE_PATCH.md`。
+   - **注意**：修补镜像 `btfix_flash` 真机已报告黑屏（写入中断后已用 FAC 急救恢复）；目前仅作研究，
+     不再推荐刷机。
+5. **`watchface-probe/`（自制 Lua 表盘探针，不改固件）**
+   - 基于官方 n67 3.1.190 Lua 表盘底包，构建 `dist/vela_lua_probe.bin`。
+   - 在表盘里用 `os.execute` / `io.open` 探测 `bttool`、`pm`、`/data`、`df` 等，
+     用于验证“Lua 表盘 → shell → 安装/启动播放器 + 蓝牙配对”的 Azki 同款路线。
+   - 详见 `watchface-probe/README.md`。
 
 > 仅用于互操作与安全研究，不包含 Azki 付费资源，也不提供绕过付费授权的方法。
 
@@ -33,7 +40,8 @@ interconnect/
 diag/                      最小自检快应用
 firmware/                  n67 3.1.190 AP 原厂/修补镜像（源格式 + flash 格式）
 firmware-flasher/          Android 固件刷写 App（Kotlin + 原生 UI + BLE lcproto）
-dist/                      所有预构建安装包（RPK + APK）
+watchface-probe/           自制 Lua 表盘探针（os.execute/bttool/pm 验证）
+dist/                      所有预构建安装包（RPK + APK + Lua 表盘 .bin）
 tools/                     RPK 校验/签名参考器、AMZ1 工具、固件修补与 lcproto 刷写工具
 docs/                      逆向报告、真机测试计划、原生固件修补说明等
 testdata/                  测试音频
