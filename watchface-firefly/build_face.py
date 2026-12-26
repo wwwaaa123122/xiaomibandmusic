@@ -36,11 +36,10 @@ APPS = {
 
 # name, app, x, y, w, h  (absolute screen coordinates, 336x480 design)
 TAPS = [
-    ("tap_sport", "sport", 0, 0, 140, 140),
-    ("tap_alarm_date", "alarm", 140, 0, 164, 42),
-    ("tap_alarm_time", "alarm", 140, 42, 136, 98),
-    ("tap_timer", "timer", 276, 42, 60, 98),
-    ("tap_settings", "settings", 0, 340, 140, 140),
+    ("tap_sport", "sport", 0, 0, 140, 84),
+    ("tap_alarm", "alarm", 44, 388, 96, 62),
+    ("tap_timer", "timer", 140, 388, 46, 62),
+    ("tap_settings", "settings", 0, 388, 44, 92),
 ]
 
 

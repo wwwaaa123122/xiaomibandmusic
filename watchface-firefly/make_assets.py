@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Generate the Firefly (流萤) watchface background and preview assets.
+"""Generate the Spring Missive (春日手信) watchface background and preview assets.
 
-The background is an AI-generated night scene of Firefly (Anima via 2x.nz draw,
-832x1216), resized to 336x480 with soft edge scrims (no cards/frames) and small
-self-drawn icons + labels.  Sample time/date/values are added only to preview.png.
+Source art: official Honkai: Star Rail Firefly "Spring Missive" wallpaper
+(assets/spring_missive_scene.png, cropped/resized from the official 4K wallpaper).
+Layout follows the reference watchface style: full-bleed illustration,
+small white sport chip top-left, and a white rounded bottom bar with time/date,
+settings, calories and steps. No dark glass cards or borders.
 """
 from __future__ import annotations
 
 import argparse
 import math
+import random
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 W, H = 336, 480
 ROOT = Path(__file__).resolve().parent
@@ -127,6 +130,12 @@ def draw_icon_steps(size=160):
     return im.filter(ImageFilter.GaussianBlur(0.3))
 
 
+def colorize(im: Image.Image, color) -> Image.Image:
+    out = Image.new("RGBA", im.size, color)
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
 def load_font(font_dir: Path, name: str, size: int):
     p = font_dir / name
     if not p.exists():
@@ -134,48 +143,77 @@ def load_font(font_dir: Path, name: str, size: int):
     return ImageFont.truetype(str(p), size)
 
 
+def crop_cover(im: Image.Image, w: int, h: int) -> Image.Image:
+    im = im.convert("RGB")
+    sw, sh = im.size
+    target = w / h
+    if sw / sh > target:
+        nw = int(round(sh * target))
+        im = im.crop(((sw - nw) // 2, 0, (sw - nw) // 2 + nw, sh))
+    else:
+        nh = int(round(sw / target))
+        im = im.crop((0, (sh - nh) // 2, sw, (sh - nh) // 2 + nh))
+    return im.resize((w, h), Image.LANCZOS)
+
+
 def make_background(art_path: Path, font_dir: Path, out_path: Path):
-    art = Image.open(art_path).convert("RGB")
-    base = art.resize((W, H), Image.LANCZOS).convert("RGBA")
-
-    # soft top/bottom scrims only -- no frames or cards
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    op = ov.load()
+    art = crop_cover(Image.open(art_path), W, H)
+    # gentle soft-illustration finish: slight bloom, warm brightness, fine grain
+    bloom = art.filter(ImageFilter.GaussianBlur(6))
+    art = Image.blend(art, ImageChops.screen(art, bloom), 0.10)
+    art = ImageEnhance.Color(art).enhance(1.04)
+    art = ImageEnhance.Brightness(art).enhance(1.02)
+    random.seed(5)
+    px = art.load()
     for y in range(H):
-        top = 118 * (1 - y / 120) if y < 120 else 0
-        bottom = 188 * ((y - 320) / 160) if y > 320 else 0
-        a = int(max(0, top, bottom))
         for x in range(W):
-            v = a
-            if x < 26:
-                v = max(v, int(55 * (1 - x / 26)))
-            if x > W - 26:
-                v = max(v, int(55 * (1 - (W - 1 - x) / 26)))
-            op[x, y] = (0, 0, 0, min(255, v))
-    base.alpha_composite(ov)
+            n = random.randint(-4, 4)
+            r, g, b = px[x, y]
+            px[x, y] = (max(0, min(255, r + n)), max(0, min(255, g + n)), max(0, min(255, b + n)))
+    base = art.convert("RGBA")
 
+    # soft shadow above bottom bar
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
+    for y in range(372, 392):
+        a = int(55 * ((y - 372) / 20) ** 1.5)
+        sd.line((0, y, W, y), fill=(30, 50, 40, a))
+    base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(2)))
+
+    # white rounded bottom bar
+    bar = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(bar)
+    bd.rounded_rectangle((0, 390, W, 486), radius=24, fill=(250, 252, 247, 252))
+    base.alpha_composite(bar)
+
+    # small white sport chip top-left
+    chip_sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(chip_sh)
+    cd.rounded_rectangle((14, 20, 106, 56), radius=18, fill=(20, 40, 30, 40))
+    base.alpha_composite(chip_sh.filter(ImageFilter.GaussianBlur(3)))
+    chip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    cd = ImageDraw.Draw(chip)
+    cd.rounded_rectangle((14, 18, 106, 54), radius=18, fill=(250, 252, 247, 238))
+    base.alpha_composite(chip)
+
+    # dark icons on light surfaces
     icons = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    icons.alpha_composite(draw_icon_running(160).resize((25, 25), Image.LANCZOS), (17, 31))
-    icons.alpha_composite(draw_icon_gear(160).resize((24, 24), Image.LANCZOS), (17, 418))
-    icons.alpha_composite(draw_icon_flame(160).resize((19, 19), Image.LANCZOS), (214, 391))
-    icons.alpha_composite(draw_icon_steps(160).resize((19, 19), Image.LANCZOS), (214, 421))
+    icons.alpha_composite(colorize(draw_icon_running(160).resize((22, 22), Image.LANCZOS), (34, 118, 108, 255)), (23, 25))
+    icons.alpha_composite(colorize(draw_icon_gear(160).resize((20, 20), Image.LANCZOS), (178, 136, 48, 255)), (14, 400))
+    icons.alpha_composite(colorize(draw_icon_flame(160).resize((16, 16), Image.LANCZOS), (220, 132, 54, 255)), (205, 400))
+    icons.alpha_composite(colorize(draw_icon_steps(160).resize((16, 16), Image.LANCZOS), (38, 126, 120, 255)), (205, 430))
     base.alpha_composite(icons)
 
     d = ImageDraw.Draw(base)
-    f_label = load_font(font_dir, "MiSans-Demibold.ttf", 14)
-    f_unit = load_font(font_dir, "MiSans-Regular.ttf", 11)
-
-    def shadow_text(x, y, txt, font, fill, shadow=(0, 0, 0, 190), off=(1, 1)):
-        d.text((x + off[0], y + off[1]), txt, font=font, fill=shadow)
-        d.text((x, y), txt, font=font, fill=fill)
-
-    shadow_text(48, 34, "运动", f_label, (244, 253, 255, 255))
-    shadow_text(48, 421, "设置", f_label, (244, 253, 255, 255))
-    # units right-aligned to x=308, baseline-aligned with the value rows
-    bb = d.textbbox((0, 0), "千卡", font=f_unit)
-    shadow_text(308 - (bb[2] - bb[0]) - bb[0], 391, "千卡", f_unit, (196, 230, 240, 255))
-    bb = d.textbbox((0, 0), "步", font=f_unit)
-    shadow_text(308 - (bb[2] - bb[0]) - bb[0], 421, "步", f_unit, (196, 230, 240, 255))
+    f_label = load_font(font_dir, "MiSans-Demibold.ttf", 13)
+    f_set = load_font(font_dir, "MiSans-Demibold.ttf", 9)
+    f_unit = load_font(font_dir, "MiSans-Regular.ttf", 10)
+    d.text((52, 27), "运动", font=f_label, fill=(34, 52, 44, 255))
+    bb = d.textbbox((0, 0), "设置", font=f_set)
+    d.text((24 - (bb[2] - bb[0]) / 2 - bb[0], 427), "设置", font=f_set, fill=(74, 94, 84, 255))
+    for txt, y in [("千卡", 402), ("步", 432)]:
+        bb = d.textbbox((0, 0), txt, font=f_unit)
+        d.text((314 - (bb[2] - bb[0]) - bb[0], y), txt, font=f_unit, fill=(95, 112, 102, 255))
 
     base.convert("RGB").save(out_path)
     return base.convert("RGB")
@@ -184,32 +222,29 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
 def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
     im = bg.copy().convert("RGBA")
     d = ImageDraw.Draw(im)
-    f_date = load_font(font_dir, "MiSans-Demibold.ttf", 13)
-    f_time = load_font(font_dir, "MiSans-Demibold.ttf", 34)
-    f_sec = load_font(font_dir, "MiSans-Demibold.ttf", 16)
-    f_val = load_font(font_dir, "MiSans-Demibold.ttf", 17)
+    f_time = load_font(font_dir, "MiSans-Demibold.ttf", 32)
+    f_sec = load_font(font_dir, "MiSans-Demibold.ttf", 15)
+    f_date = load_font(font_dir, "MiSans-Demibold.ttf", 11)
+    f_val = load_font(font_dir, "MiSans-Demibold.ttf", 16)
 
     def right_text(txt, right, y, font, fill):
-        # y is the ascender top (same as LVGL label y); baseline = y + ascent
         bb = d.textbbox((0, 0), txt, font=font)
         d.text((right - (bb[2] - bb[0]) - bb[0], y), txt, font=font, fill=fill)
 
-    right_text("2026.12.26 周六", 304, 24, f_date, (214, 244, 255, 255))
-    # baseline-aligned time + seconds
-    time_y = 38
-    right_text("16:42", 276, time_y, f_time, (255, 255, 255, 255))
+    time_y = 396
+    right_text("16:42", 140, time_y, f_time, (28, 36, 32, 255))
     ascent_t = f_time.getmetrics()[0]
     ascent_s = f_sec.getmetrics()[0]
-    sec_y = time_y + (ascent_t - ascent_s)
-    right_text(":50", 304, sec_y, f_sec, (255, 211, 107, 255))
-    right_text("328", 282, 385, f_val, (255, 232, 184, 255))
-    right_text("8654", 282, 415, f_val, (224, 250, 255, 255))
+    d.text((143, time_y + (ascent_t - ascent_s)), ":50", font=f_sec, fill=(176, 138, 60, 255))
+    d.text((48, 436), "2026.12.26 周六", font=f_date, fill=(104, 120, 110, 255))
+    right_text("328", 282, 397, f_val, (28, 36, 32, 255))
+    right_text("8654", 282, 427, f_val, (28, 36, 32, 255))
     im.convert("RGB").save(out_path)
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--art", type=Path, default=ASSETS / "firefly_ai_scene.png")
+    ap.add_argument("--art", type=Path, default=ASSETS / "spring_missive_scene.png")
     ap.add_argument("--font-dir", type=Path, default=Path("/tmp/fonts"))
     args = ap.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
