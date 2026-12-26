@@ -13,8 +13,9 @@
 
 ## 设计（参考「恒」表盘预览风格）
 
-- **全屏插画**：使用流萤官方「春日手信」4K 壁纸裁剪出的竖版画面（`assets/spring_missive_scene.png`，672×960 源图，
-  按 336×480 比例无拉伸裁切），保留官方插画柔和的春日绿/奶油色调，并加轻微柔光与细颗粒。
+- **全屏插画**：通过 2x.nz 的 Anima 模型，使用用户提供的流萤「春日手信」人物提示词 + 手环构图补充词生成
+  832×1216 竖图（`assets/firefly_spring_ai.jpg`），按 336×480 比例无拉伸裁切，保留明亮柔和的春日窗边/花丛氛围，
+  并加轻微柔光与细颗粒。
 - **无暗色卡片/无边框**：
   - 左上角：小号白色圆角「运动」胶囊按钮（跑步图标 + 文字）
   - 底部：白色圆角信息栏，内含时间/日期/设置/卡路里/步数
@@ -38,7 +39,7 @@
 
 - `watchface.lua`：主屏 Lua（LVGL 标签、`dataman` 时间/日期/步数/卡路里订阅、150ms 亮屏淡入、`ScreenStateChangedCB` 生命周期）
 - `make_assets.py`：生成背景、底部白栏、左上运动胶囊、图标与预览图
-- `assets/spring_missive_scene.png`：官方「春日手信」4K 壁纸裁剪后的 672×960 源图
+- `assets/firefly_spring_ai.jpg`：2x.nz Anima 生成的 832×1216 原图（流萤「春日手信」）
 - `assets/background.png`：336×480 主屏背景（插画 + 白色底栏 + 静态图标/文字）
 - `assets/preview.png`：带示例时间/日期/步数/卡路里的 336×480 预览图
 - `base/n67_lua_face_template.bin`：官方 n67 3.1.190 Lua 表盘底包（sha256 `c4aa90c1…`）

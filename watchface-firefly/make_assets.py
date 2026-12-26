@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate the Spring Missive (春日手信) watchface background and preview assets.
 
-Source art: official Honkai: Star Rail Firefly "Spring Missive" wallpaper
-(assets/spring_missive_scene.png, cropped/resized from the official 4K wallpaper).
+Source art: Firefly "Spring Missive" illustration generated on 2x.nz (Anima)
+from the user-provided prompt (assets/firefly_spring_ai.jpg, 832x1216).
 Layout follows the reference watchface style: full-bleed illustration,
 small white sport chip top-left, and a white rounded bottom bar with time/date,
 settings, calories and steps. No dark glass cards or borders.
@@ -244,7 +244,7 @@ def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--art", type=Path, default=ASSETS / "spring_missive_scene.png")
+    ap.add_argument("--art", type=Path, default=ASSETS / "firefly_spring_ai.jpg")
     ap.add_argument("--font-dir", type=Path, default=Path("/tmp/fonts"))
     args = ap.parse_args()
     ASSETS.mkdir(parents=True, exist_ok=True)
