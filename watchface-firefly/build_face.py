@@ -32,16 +32,19 @@ APPS = {
     "settings": 0x1162,
     "timer": 0x1262,
     "alarm": 0x1282,
+    "activities": 0x1132,
 }
 
 # name, app, x, y, w, h  (absolute screen coordinates, 336x480 design)
-# Enlarged but still tight around each visual element; zones never overlap.
+# Generous tap zones, still tight around the visuals and mutually non-overlapping.
 TAPS = [
-    ("tap_sport", "sport", 4, 6, 102, 56),
-    ("tap_alarm_date", "alarm", 150, 6, 178, 34),
-    ("tap_alarm_time", "alarm", 144, 40, 116, 70),
-    ("tap_timer", "timer", 262, 40, 72, 70),
-    ("tap_settings", "settings", 4, 420, 102, 54),
+    ("tap_sport", "sport", 2, 2, 118, 70),
+    ("tap_alarm_date", "alarm", 136, 2, 198, 42),
+    ("tap_alarm_time", "alarm", 132, 44, 128, 80),
+    ("tap_timer", "timer", 260, 44, 76, 80),
+    ("tap_settings", "settings", 2, 412, 112, 66),
+    ("tap_calories", "activities", 200, 376, 134, 52),
+    ("tap_steps", "activities", 200, 428, 134, 52),
 ]
 
 # AOD first-frame brightness must match the main first frame: START_OPA=97.
@@ -359,7 +362,9 @@ def build_minimal(template_path: Path, lua_path: Path, bg_png: Path, preview_png
     sec9_rows = []
     for idx, (tname, app, x, y, w, h) in enumerate(TAPS):
         name40 = tname.encode("ascii")[:39].ljust(40, b"\x00")
-        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[idx], w, h)
+        # n67 native action widget uses the two u16 fields as (height, width) for its
+        # hit rectangle: writing (h, w) makes the effective tap area the designed (w, h).
+        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[idx], h, w)
         off = append_blob(payload)
         sec9_rows.append((0x09000000 | idx, 0, off, 56))
 
@@ -501,7 +506,9 @@ def build_full(template_path: Path, lua_path: Path, bg_png: Path, preview_png: P
             data.extend(b"\x00" * ((-len(data)) & 3))
         off = len(data)
         name40 = tname.encode("ascii")[:39].ljust(40, b"\x00")
-        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[idx], w, h)
+        # n67 native action widget uses the two u16 fields as (height, width) for its
+        # hit rectangle: writing (h, w) makes the effective tap area the designed (w, h).
+        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[idx], h, w)
         assert len(payload) == 56
         data.extend(payload)
         sec9_rows.append((0x09000000 | idx, 0, off, 56))

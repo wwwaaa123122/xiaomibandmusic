@@ -11,11 +11,13 @@ EXPECTED_ID = "120917399903"
 EXPECTED_TITLE = "白猫"
 EXPECTED_STYLES = [("黑袜", 0), ("黑袜", 1), ("白袜", 0), ("白袜", 1)]
 EXPECTED_TAPS = [
-    ("tap_sport", "0100f31000000000", 4, 6, 102, 56),
-    ("tap_alarm_date", "0100831200000000", 150, 6, 178, 34),
-    ("tap_alarm_time", "0100831200000000", 144, 40, 116, 70),
-    ("tap_timer", "0100631200000000", 262, 40, 72, 70),
-    ("tap_settings", "0100631100000000", 4, 420, 102, 54),
+    ("tap_sport", "0100f31000000000", 2, 2, 118, 70),
+    ("tap_alarm_date", "0100831200000000", 136, 2, 198, 42),
+    ("tap_alarm_time", "0100831200000000", 132, 44, 128, 80),
+    ("tap_timer", "0100631200000000", 260, 44, 76, 80),
+    ("tap_settings", "0100631100000000", 2, 412, 112, 66),
+    ("tap_calories", "0100331100000000", 200, 376, 134, 52),
+    ("tap_steps", "0100331100000000", 200, 428, 134, 52),
 ]
 
 
@@ -65,12 +67,6 @@ def main(path: Path) -> None:
             b = EXPECTED_TAPS[j]
             assert not rects_overlap(a[2:], b[2:]), (a[0], b[0])
     # Lua steps/calories tap zones: inside screen, non-overlapping with each other/native taps
-    lua_buttons = {"cal_btn": (216, 388, 114, 42), "steps_btn": (216, 431, 114, 42)}
-    for name, r in lua_buttons.items():
-        assert 0 <= r[0] and 0 <= r[1] and r[0] + r[2] <= 336 and r[1] + r[3] <= 480, (name, r)
-        for tname, _c, x, y, w, h in EXPECTED_TAPS:
-            assert not rects_overlap(r, (x, y, w, h)), (name, tname)
-    assert not rects_overlap(lua_buttons["cal_btn"], lua_buttons["steps_btn"])
     d = path.read_bytes()
     assert struct.unpack_from("<I", d, 0)[0] == MAGIC
     assert d[0x16] == 1
@@ -130,9 +126,12 @@ def main(path: Path) -> None:
         raw = d[po : po + 56]
         assert raw[:40].split(b"\0", 1)[0].decode() == name
         assert raw[40:48].hex() == code, (name, raw[40:48].hex())
-        img_id, tw, th = struct.unpack_from("<IHH", raw, 48)
+        img_id, fw, fh = struct.unpack_from("<IHH", raw, 48)
         assert img_id == (0x02000000 | i), (name, hex(img_id))
-        assert (tw, th) == (w, h) and sprites[img_id] == (w, h)
+        # n67 native action widget reads the two u16 fields as (height, width) for its hit
+        # rect; the builder writes (h, w) so the effective tap area equals the designed (w, h).
+        assert (fw, fh) == (h, w), (name, fw, fh, w, h)
+        assert sprites[img_id] == (w, h)
         taps.append((name, code, x, y, w, h))
 
     # Sec[0] per normal face: its own Lua container + shared tap elements
@@ -175,16 +174,12 @@ def main(path: Path) -> None:
     assert files0[0x05000003][1] == files2[0x05000003][1]
     lua = files0[0x05000000][1].decode("utf-8")
     for needle in ("pageOnResume", "pageOnPause", "ScreenStateChangedCB", "timeSecond",
-                   "healthStepCount", "healthCalorie", "healthStepTarget", "healthCalorieTarget",
-                   "healthStepProgress", "healthCalorieProgress", "bg.bin",
+                   "healthStepCount", "healthCalorie", "bg.bin",
                    "START_OPA = 97", "FRAMES = 13", "PERIOD = 15", "MIN_OPA = 1",
-                   "park_veil", "arm_veil", "open_detail", "close_detail", "onClicked",
-                   "步数", "卡路里", "返回"):
+                   "park_veil", "arm_veil"):
         assert needle in lua, needle
     assert "duration = 150" not in lua, "old 150ms black fade still present"
-    # steps/calories Lua tap areas must be large enough and non-overlapping
-    assert "make_tap_area(216, 388, 114, 42" in lua
-    assert "make_tap_area(216, 431, 114, 42" in lua
+    assert "open_detail" not in lua and "make_tap_area" not in lua, "Lua detail pages should be replaced by native jumps"
     bgs = [files0[0x05000001][1], files0[0x05000003][1]]
     for bg in bgs:
         hdr = struct.unpack_from("<I", bg, 0)[0]

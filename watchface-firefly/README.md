@@ -1,7 +1,7 @@
 # 流萤「春日手信」表盘（n67 / 手环 9 Pro 3.1.190）
 
 为小米手环 9 Pro（n67，336×480，固件 3.1.190）自制的 Lua 表盘，主题为流萤官方时装「春日手信」。
-产物：`../dist/vela_firefly.bin`（495,443 字节，普通表盘资源，**不是固件**），表盘 ID `120917399902`，标题「流萤」。
+产物：`../dist/vela_firefly.bin`（488,847 字节，普通表盘资源，**不是固件**），表盘 ID `120917399902`，标题「流萤」。
 
 ![preview](assets/preview.png)
 
@@ -21,10 +21,10 @@
 - **右上悬浮时钟**：日期 + 星期（12px，右对齐 x=314）、`HH:MM`（34px 深松绿）、`:SS`（16px 暖金，基线对齐、固定槽位）、
   短金色装饰线，背后加羽化奶油色柔光（无边界、无黑框）。
 - **右下运动数据（已放大）**：火焰 + 卡路里、脚印 + 步数，数值字号 **18px → 20px**、图标 **18px → 20px**；
-  两行分别是独立的点击区域，可打开表盘内「卡路里」/「步数」详情界面。
+  两行都是原生 `Sec[9]` 点击区，点击后**原生跳转**到系统「活力指标」应用。
 - **息屏显示（AOD）**：原生低功耗 AOD，大号描边时间 + 日期/星期 + 电量图标，青/金色；按参考方案整体压暗到 **0.62**。
 - **亮屏渐显**：参考 [jeremisty99/miband9pro-brightness-fade](https://github.com/jeremisty99/miband9pro-brightness-fade)，
-  不再是「全黑再淡入」，而是从 97/255 黑度平滑升到全亮（详见下文）。
+  不再是「全黑再淡入」，而是从 97/255 黑度平滑升到全亮。
 
 ## 亮屏渐显（参考 brightness-fade）
 
@@ -43,7 +43,7 @@
 实测点亮序列（见 `screenshots/wake_fade_sequence.png`，亮度为 336×466 设计区 RGB 均值）：
 
 - AOD 息屏：均值 `2.5 / 5.2 / 5.0`（已压暗）
-- 亮屏首帧（273ms 截图，受模拟器截图延迟影响）：`121.9 / 114.4 / 110.8`（约为全亮的 62% 起点，非黑屏）
+- 亮屏首帧：`121.9 / 114.4 / 110.8`（约全亮的 62% 起点，非黑屏）
 - 渐亮中：`134.3 / 126.0 / 122.0`
 - 全亮：`152.8 / 143.3 / 138.8`
 
@@ -51,52 +51,47 @@
 
 ## 布局与交互
 
-### 原生 `Sec[9]` 热区（已放大，互不重叠）
+### 原生 `Sec[9]` 热区（进一步放大，互不重叠）
 
-| 区域 | 热区 `(x,y,w,h)` | 显示 | 点击动作 | 应用码 |
+| 区域 | 热区 `(x,y,w,h)` | 显示 | 点击动作 | 系统应用编号 / 应用码 |
 | --- | --- | --- | --- | --- |
-| 左上胶囊 | `(4,6,102,56)` | 运动（跑步图标 + 文字） | 打开运动 | `0x10f2` |
-| 右上日期 | `(150,6,178,34)` | 日期/星期 | 打开闹钟 | `0x1282` |
-| 右上时钟 | `(144,40,116,70)` | `HH:MM` | 打开闹钟 | `0x1282` |
-| 右上秒 | `(262,40,72,70)` | 金色 `:SS` | 打开计时器 | `0x1262` |
-| 左下胶囊 | `(4,420,102,54)` | 设置（齿轮图标 + 文字） | 打开设置 | `0x1162` |
+| 左上胶囊 | `(2,2,118,70)` | 运动（跑步图标 + 文字） | 打开运动 | `0x10f2` / `0x10f3` |
+| 右上日期 | `(136,2,198,42)` | 日期/星期 | 打开闹钟 | `0x1282` / `0x1283` |
+| 右上时钟 | `(132,44,128,80)` | `HH:MM` | 打开闹钟 | `0x1282` / `0x1283` |
+| 右上秒 | `(260,44,76,80)` | 金色 `:SS` | 打开计时器 | `0x1262` / `0x1263` |
+| 左下胶囊 | `(2,412,112,66)` | 设置（齿轮图标 + 文字） | 打开设置 | `0x1162` / `0x1163` |
+| 右下第一行 | `(200,376,134,52)` | 火焰 + 卡路里数值（20px） | 打开活力指标 | `0x1132` / `0x1133` |
+| 右下第二行 | `(200,428,134,52)` | 脚印 + 步数数值（20px） | 打开活力指标 | `0x1132` / `0x1133` |
 
-热区比上一版整体放大约一圈（例如运动 88×44→102×56、设置 88×44→102×54、时钟 104×64→116×70、秒 66×64→72×70），
-但仍紧贴对应视觉元素，不覆盖相邻区域；`verify_face.py` 会检查热区在 336×480 内且两两不重叠。
-每个热区仍使用独立的 `Sec[2]` 透明图 ID（不能共用，否则原生渲染器会把不同热区绑到同一个对象）。
+热区比上一版继续放大（运动 102×56→118×70、日期 178×34→198×42、时钟 116×70→128×80、秒 72×70→76×80、
+设置 102×54→112×66、卡路里/步数 114×42→134×52），仍紧贴视觉元素、两两不重叠，`verify_face.py` 会校验。
 
-### 右下角卡路里 / 步数（Lua 点击区 + 表盘内独立详情页）
+### 重要修复：n67 原生热区宽高字段是反的
 
-| 区域 | Lua 热区 `(x,y,w,h)` | 显示 | 点击动作 |
-| --- | --- | --- | --- |
-| 右下第一行 | `(216,388,114,42)` | 火焰 + 卡路里数值（20px） | 打开「卡路里」详情界面 |
-| 右下第二行 | `(216,431,114,42)` | 脚印 + 步数数值（20px） | 打开「步数」详情界面 |
+实测发现 n67 原生 action widget 把 `Sec[9]` 记录末尾两个 u16 字段按 **(height, width)** 解释为点击区尺寸：
+之前按文档写 `(w, h)`，实际命中区被转置成 `h 宽 × w 高`——例如日期热区变成 `42×198`（横向只覆盖 x=136..178，
+根本盖不到右侧日期文字），卡路里热区变成 `52×134`（只覆盖左侧一小条），所以点击区域一直偏小/错位。
+现在 `build_face.py` 写入 `(h, w)`，原生命中区正好等于设计的 `(w, h)`；`verify_face.py` 会断言该字段顺序与透明图尺寸。
 
-说明：手环 9 Pro 的表盘原生跳转记录只支持 16 位系统应用编号，步数/活力指标共用 `0x113`（只能打开「活力指标」首页，
-没有直达卡路里/步数子页的参数；已通过固件/模拟器实测确认）。因此这两个入口做成**表盘内独立详情界面**，满足
-「点步数进步数界面、点卡路里进卡路里界面」：
+### 步数 / 卡路里：原生跳转说明
 
-- 深松绿全屏详情页：标题「步数 / 卡路里」、副标题「今日步数 / 今日消耗」、大号当前值 + 单位（步 / 千卡）、
-  目标（`healthStepTarget` / `healthCalorieTarget`）、进度条与完成百分比（由当前值/目标计算，缺目标时用
-  `healthStepProgress` / `healthCalorieProgress`）。
-- 底部奶油色「返回」胶囊，点击返回主屏；点击详情页空白处也返回。
-- 数据全部来自 `dataman` 实时订阅（`healthStepCount` / `healthCalorie` / `healthStepTarget` / `healthCalorieTarget` /
-  `healthStepProgress` / `healthCalorieProgress`）。
-- 详情页内容位于 y≥112，避开顶部/左下的原生 `Sec[9]` 热区；返回请点底部「返回」或空白处。
-
-模拟器实拍：`screenshots/emulator_detail_calories.png`、`screenshots/emulator_detail_steps.png`。
+- 两个入口都是**原生 `Sec[9]` 跳转**（应用码 `0x1133`，对应系统应用编号 `0x113` = `com.xiaomi.miwear.activities` 活力指标），
+  点击直接进入系统应用，不再使用表盘内 Lua 详情页。
+- 9 Pro 固件的跳转表里步数和卡路里共用同一个系统应用编号 `0x113`，没有直达子页的参数或独立编号；
+  实测 `0x1133/0x1137/0x113b/0x113c/0x113f` 等变体都只打开活力指标首页 `{19,0}`。
+  进入后**上滑一次是「卡路里」页，再上滑一次是「步数」页**（活力指标页内纵向翻页）。
 
 ## 文件
 
-- `watchface.lua`：主屏 Lua（LVGL 标签、`dataman` 时间/日期/步数/卡路里/目标订阅、参考方案的 13×15ms 渐显、步骤/卡路里详情页、`ScreenStateChangedCB` 生命周期）
+- `watchface.lua`：主屏 Lua（LVGL 标签、`dataman` 时间/日期/步数/卡路里订阅、参考方案的 13×15ms 渐显、`ScreenStateChangedCB` 生命周期）
 - `make_assets.py`：生成全屏背景（柔焦底+羽化人物）、柔光、胶囊、20px 图标与预览图
 - `assets/firefly_spring_ai.jpg`：2x.nz Anima 生成的 832×1216 樱花大道流萤原图
 - `assets/background.png`：336×480 主屏背景（含胶囊、图标、柔光）
 - `assets/preview.png`：带示例时间/日期/步数/卡路里的 336×480 预览图
 - `base/n67_lua_face_template.bin`：官方 n67 3.1.190 Lua 表盘底包（sha256 `c4aa90c1…`）
-- `build_face.py`：构建表盘二进制（AOD 调色板 ×0.62、放大热区）
-- `verify_face.py`：结构校验脚本（热区不重叠、Lua 参数/详情页、AOD 压暗等）
-- `screenshots/`：主屏、卡路里/步数详情、压暗 AOD、亮屏渐显序列
+- `build_face.py`：构建表盘二进制（7 个原生热区、AOD 调色板 ×0.62）
+- `verify_face.py`：结构校验脚本（热区不重叠、Sec[9] 宽高字段顺序、Lua 参数、AOD 压暗等）
+- `screenshots/`：主屏、压暗 AOD、亮屏渐显序列
 
 图标（跑步/齿轮/火焰/脚印）由 `make_assets.py` 用 Pillow 自绘。
 
@@ -124,7 +119,7 @@ python3 watchface-firefly/build_face.py --emu-dir /tmp/firefly_emu
 2. 选择**本地安装表盘** → 选择 `dist/vela_firefly.bin`。
 3. 安装后在表盘列表选择「流萤」。
 4. 息屏显示：在手表系统设置中开启息屏显示/AOD；表盘二进制已包含主屏 + AOD 两个 face（`faceCount=2`、`feature=0x06`）。
-5. 点击时间/日期→闹钟，点击金色秒→计时器，左上→运动，左下→设置；右下卡路里/步数→对应详情界面。
+5. 点击时间/日期→闹钟，点击金色秒→计时器，左上→运动，左下→设置；右下卡路里/步数→原生打开「活力指标」应用。
 
 > 这是普通表盘文件，不修改固件、不写 `/dev/flash_ap`；不要和之前的固件修补混淆。
 
@@ -139,11 +134,10 @@ python3 watchface-firefly/build_face.py --emu-dir /tmp/firefly_emu
 - **渐显**：`veil` 为全屏黑对象，`bg_opa` 初始 `START_OPA=97`；`veil_timer` 每 15ms 把 `bg_opa` 设为
   `97,89,81,73,65,57,49,41,33,25,17,9,1`（13 帧），下一拍暂停并 `park_veil()`（`bg_opa=0`、`1×1`、移到 `-10,-10`、`HIDDEN`）。
   熄屏/AOD 时 `arm_veil()` 预置 97 并暂停，保证下次点亮首帧即被 97/255 遮罩盖住。
-- **点击**：`veil` 关闭 `CLICKABLE`、开启 `EVENT_BUBBLE`，并停在屏幕外；Lua 卡路里/步数点击区与详情页返回按钮独立可点，
-  与原生 `Sec[9]` 热区不重叠。
+- **点击**：`veil` 关闭 `CLICKABLE`、开启 `EVENT_BUBBLE`，并停在屏幕外；7 个热区全部是原生 `Sec[9]`，
+  每个热区有独立 `Sec[2]` 透明图 ID，`Sec[9]` 末尾尺寸字段按 `(h, w)` 写入以抵消固件的宽高转置。
 - **数据**：`dataman.subscribe` 订阅 `timeHour/timeMinute/timeSecond/dateYear/dateMonth/dateDay/dateWeek`、
-  `healthStepCount`、`healthCalorie`、`healthStepTarget`、`healthCalorieTarget`、`healthStepProgress`、`healthCalorieProgress`
-  （值 `// 256` 解码，带 `0x7FFF0000` 哨兵过滤）。
+  `healthStepCount`、`healthCalorie`（值 `// 256` 解码，带 `0x7FFF0000` 哨兵过滤）。
 
 ## 模拟器验证记录
 
@@ -152,18 +146,20 @@ python3 watchface-firefly/build_face.py --emu-dir /tmp/firefly_emu
 - **亮屏渐显**：`persist.screen.aod_mode=2` 进入 AOD（截图 `screenshots/emulator_aod.png`，调色板已压暗）；
   发送电源键 `AOD-->ON` 后抓帧，亮度均值 `AOD 2.5 → 首帧 121.9 → 渐亮 134.3 → 全亮 152.8`（见 `screenshots/wake_fade_sequence.png`），
   无黑闪、无下凹，`pageOnResume` 正常，无 Lua 报错。
-- **卡路里/步数界面**：直接点右下卡路里热区（模拟器离散触点 `g=(4,6)`）打开卡路里详情，显示目标 `400 千卡`、`完成 0%`；
-  步数详情用临时上移的同尺寸热区实测，显示目标 `6000 步`、`完成 0%`；点「返回」(`g=(3,6)`) 回到主屏。
-- **原生热区**：放大后的正式包直接实测 `HH:MM` → `com.xiaomi.miwear.alarm`、金色秒 → `com.xiaomi.miwear.timer`
-  （`start_source=9`）；另用同一构建器把 5 个相同应用码热区移到模拟器圆屏内的离散触点逐个实测，依次打开
-  `com.xiaomi.miwear.sports` / `alarm` / `timer` / `alarm` / `settings`（均 `start_source=9`）。
-- **结构校验**：`verify_face.py` 通过：主屏 + AOD、预览、Lua+bg、每热区独立 `Sec[2]`、`Sec[9]` 应用码、
-  热区放大后不重叠、Lua 含 `START_OPA=97/FRAMES=13/PERIOD=15/MIN_OPA=1/park_veil` 与详情页、AOD 调色板最亮 158。
+- **原生热区（正式包直接实测）**：
+  - 右下卡路里 `g=(4,6)` → `com.xiaomi.miwear.activities`（`start_source=9`）
+  - 左下设置 `g=(1,6)` → `com.xiaomi.miwear.settings`
+  - 左上运动 `g=(1,1)` → `com.xiaomi.miwear.sports`
+  - 时钟 `g=(3,1)` → `com.xiaomi.miwear.alarm`
+  - 秒 `g=(4,1)` → `com.xiaomi.miwear.timer`
+  - 日期与步数用同构建器移到圆屏离散触点实测：日期 → `alarm`，步数 → `activities`；7 个应用码全部 `start_source=9`。
+- **结构校验**：`verify_face.py` 通过：主屏 + AOD、预览、Lua+bg、7 个热区独立 `Sec[2]`、`Sec[9]` 应用码与 `(h,w)` 字段顺序、
+  热区放大后不重叠、Lua 含 `START_OPA=97/FRAMES=13/PERIOD=15/MIN_OPA=1/park_veil`、AOD 调色板最亮 158。
 
 ## 下载
 
 - 表盘：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_firefly.bin>
 - 预览：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_firefly_preview.png>
 - 表盘 ID：`120917399902`
-- 大小：495,443 字节
-- SHA-256：`3cef7ccf7b88e618de8bea59e2da92073e78f145baae32cf07e6bd579390a51b`
+- 大小：488,847 字节
+- SHA-256：`2635d29caa3450221f02958e5976f8612bf0271e3753bcded7e8ceec75b8e86d`
