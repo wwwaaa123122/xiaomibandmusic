@@ -29,6 +29,9 @@
 
 - `watchface.lua`：主屏 Lua（LVGL 标签、`dataman` 时间/日期/步数/卡路里订阅、150ms 亮屏淡入、`ScreenStateChangedCB` 生命周期）
 - `make_assets.py`：生成背景、图标、玻璃卡片与预览图（使用流萤官方立绘 + 自绘图标）
+- 素材来源：流萤官方立绘（HoYoverse《崩坏：星穹铁道》官方 splash art，Zerochan #4205841 2048×2048 透明图），
+  缩放到 470px 高后合成到 336×480 背景；运动/设置/火焰/脚印图标均为本脚本用 Pillow 自绘（青/金主题色），
+  未使用第三方图标包或 2x.nz 生图。
 - `assets/background.png`：336×480 主屏背景（流萤立绘 + 玻璃卡片 + 图标/静态文字）
 - `assets/firefly_render.png`：缩放后的流萤透明立绘（用于重新生成背景）
 - `assets/preview.png`：带示例时间/日期/步数/卡路里的 336×480 预览图
