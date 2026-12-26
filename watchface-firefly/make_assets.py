@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Generate the Spring Missive (春日手信) watchface background and preview assets.
+"""Generate the Firefly (春日手信) watchface background and preview assets.
 
-Source art: Firefly "Spring Missive" illustration generated on 2x.nz (Anima)
-from the user-provided prompt (assets/firefly_spring_ai.jpg, 832x1216).
-Layout follows the reference watchface style: full-bleed illustration,
-small white sport chip top-left, and a white rounded bottom bar with time/date,
-settings, calories and steps. No dark glass cards or borders.
+Design (336x480, Band 9 Pro 1.74" AMOLED):
+  - Full-bleed Spring Missive illustration generated on 2x.nz (Anima), soft morning
+    light and blossom palette; no dark cards, no heavy bottom bar, no thick borders.
+  - Top-left: compact translucent cream pill "运动" (runner icon + text).
+  - Top-right: floating dark-forest date/week + HH:MM and warm-gold baseline-aligned
+    seconds, with a tiny gold accent dash; soft feathered cream glow behind text
+    for legibility (no visible box).
+  - Bottom-left: compact translucent cream pill "设置" (gear icon + text).
+  - Bottom-right: floating flame + calories and footprints + steps, right-aligned
+    numbers, soft feathered cream glow behind numbers.
+  - Sample time/date/values are drawn only into preview.png (on-device uses Lua).
 """
 from __future__ import annotations
 
@@ -18,6 +24,13 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFo
 W, H = 336, 480
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
+
+FOREST = (27, 46, 42, 255)         # #1B2E2A deep pine text
+FOREST_SOFT = (62, 92, 84, 255)    # secondary text
+GOLD = (190, 138, 52, 255)         # warm gold seconds / accent
+GOLD_ICON = (214, 150, 60, 255)    # flame accent
+TEAL_ICON = (48, 138, 126, 255)    # teal icon accent
+CREAM = (253, 252, 246, 222)       # pill fill
 
 
 def bezier(p0, p1, p2, p3, n=24):
@@ -39,23 +52,16 @@ def draw_icon_running(size=160):
     def pt(x, y):
         return (x * s, y * s)
 
-    col = (150, 245, 255, 255)
-    col2 = (255, 211, 107, 255)
-    w = int(9 * s)
-    for x0, y0, x1, y1, c in [
-        (10, 42, 26, 42, (150, 245, 255, 140)),
-        (6, 54, 22, 54, (150, 245, 255, 105)),
-        (14, 66, 26, 66, (150, 245, 255, 80)),
-    ]:
-        d.line([pt(x0, y0), pt(x1, y1)], fill=c, width=int(4 * s))
-    hx, hy, r = 62, 19, 9
+    col = (255, 255, 255, 255)
+    w = int(10 * s)
+    hx, hy, r = 63, 18, 9.5
     d.ellipse((pt(hx - r, hy - r), pt(hx + r, hy + r)), fill=col)
-    d.line([pt(57, 31), pt(45, 56)], fill=col, width=w)
-    d.line([pt(55, 36), pt(74, 44), pt(82, 38)], fill=col, width=w, joint="curve")
-    d.line([pt(53, 38), pt(35, 48), pt(26, 44)], fill=col, width=w, joint="curve")
-    d.line([pt(45, 56), pt(63, 68), pt(72, 86)], fill=col, width=w, joint="curve")
-    d.line([pt(45, 56), pt(32, 72), pt(18, 78)], fill=col2, width=w, joint="curve")
-    return im.filter(ImageFilter.GaussianBlur(0.3))
+    d.line([pt(58, 30), pt(46, 55)], fill=col, width=w)
+    d.line([pt(56, 35), pt(75, 43), pt(83, 36)], fill=col, width=w, joint="curve")
+    d.line([pt(54, 37), pt(36, 48), pt(26, 44)], fill=col, width=w, joint="curve")
+    d.line([pt(46, 55), pt(65, 67), pt(74, 86)], fill=col, width=w, joint="curve")
+    d.line([pt(46, 55), pt(33, 71), pt(18, 78)], fill=col, width=w, joint="curve")
+    return im.filter(ImageFilter.GaussianBlur(0.25))
 
 
 def draw_icon_gear(size=160):
@@ -67,17 +73,18 @@ def draw_icon_gear(size=160):
         return (x * s, y * s)
 
     cx, cy = 50, 50
-    ro, ri, teeth = 38, 29, 10
+    ro, ri, teeth = 40, 30, 8
     pts = []
-    for i in range(teeth * 2):
-        a = -math.pi / 2 + i * math.pi / teeth
-        r = ro if i % 2 == 0 else ri
-        pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
-    d.polygon([pt(x, y) for x, y in pts], fill=(255, 211, 107, 255))
-    d.ellipse((pt(cx - 27, cy - 27), pt(cx + 27, cy + 27)), fill=(255, 211, 107, 255))
-    d.ellipse((pt(cx - 14, cy - 14), pt(cx + 14, cy + 14)), fill=(0, 0, 0, 0))
-    d.ellipse((pt(cx - 21, cy - 21), pt(cx + 21, cy + 21)), outline=(255, 240, 190, 230), width=int(4 * s))
-    return im.filter(ImageFilter.GaussianBlur(0.3))
+    # gear teeth with wider shoulders: 4 points per tooth for cleaner geometry
+    for i in range(teeth):
+        base = -math.pi / 2 + i * (2 * math.pi / teeth)
+        for frac, r in [(-0.26, ri), (-0.13, ro), (0.13, ro), (0.26, ri)]:
+            a = base + frac * (2 * math.pi / teeth) * 2
+            pts.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
+    d.polygon([pt(x, y) for x, y in pts], fill=(255, 255, 255, 255))
+    d.ellipse((pt(cx - 27, cy - 27), pt(cx + 27, cy + 27)), fill=(255, 255, 255, 255))
+    d.ellipse((pt(cx - 13, cy - 13), pt(cx + 13, cy + 13)), fill=(0, 0, 0, 0))
+    return im.filter(ImageFilter.GaussianBlur(0.25))
 
 
 def draw_icon_flame(size=160):
@@ -94,14 +101,14 @@ def draw_icon_flame(size=160):
     p += bezier((40, 44), (38, 26), (48, 14), (60, 8))
     p += bezier((60, 8), (58, 26), (72, 34), (78, 50))
     p += bezier((78, 50), (88, 70), (76, 90), (50, 92))
-    d.polygon([pt(x, y) for x, y in p], fill=(255, 176, 70, 255))
+    d.polygon([pt(x, y) for x, y in p], fill=(255, 255, 255, 255))
     q = []
-    q += bezier((50, 82), (32, 78), (28, 60), (38, 46))
-    q += bezier((38, 46), (42, 58), (48, 60), (50, 48))
-    q += bezier((50, 48), (54, 58), (64, 62), (68, 70))
-    q += bezier((68, 70), (70, 80), (60, 84), (50, 82))
-    d.polygon([pt(x, y) for x, y in q], fill=(255, 238, 170, 255))
-    return im.filter(ImageFilter.GaussianBlur(0.3))
+    q += bezier((50, 84), (34, 80), (30, 63), (39, 49))
+    q += bezier((39, 49), (43, 61), (48, 63), (50, 51))
+    q += bezier((50, 51), (54, 61), (63, 64), (66, 71))
+    q += bezier((66, 71), (68, 81), (60, 85), (50, 84))
+    d.polygon([pt(x, y) for x, y in q], fill=(0, 0, 0, 0))
+    return im.filter(ImageFilter.GaussianBlur(0.2))
 
 
 def draw_icon_steps(size=160):
@@ -111,23 +118,20 @@ def draw_icon_steps(size=160):
     def pt(x, y):
         return (x * s, y * s)
 
-    col = (150, 244, 255, 255)
-    col2 = (220, 253, 255, 255)
-
-    def footprint(cx, cy, rot, color, scale=1.0):
+    def footprint(cx, cy, rot, scale=1.0):
         tmp = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         td = ImageDraw.Draw(tmp)
-        td.ellipse((pt(cx - 11 * scale, cy - 10 * scale), pt(cx + 11 * scale, cy + 24 * scale)), fill=color)
-        for dx, dy, r in [(-11, -20, 4.5), (-4, -24, 4.2), (3, -23, 4.0), (9, -19, 3.6), (14, -13, 3.0)]:
+        td.ellipse((pt(cx - 11 * scale, cy - 8 * scale), pt(cx + 11 * scale, cy + 26 * scale)), fill=(255, 255, 255, 255))
+        for dx, dy, r in [(-11, -18, 4.5), (-4, -22, 4.2), (3, -21, 4.0), (9, -17, 3.6), (14, -11, 3.0)]:
             td.ellipse(
                 (pt(cx + (dx - r) * scale, cy + (dy - r) * scale), pt(cx + (dx + r) * scale, cy + (dy + r) * scale)),
-                fill=color,
+                fill=(255, 255, 255, 255),
             )
         return tmp.rotate(rot, resample=Image.BICUBIC, center=(cx * s, cy * s))
 
-    im.alpha_composite(footprint(34, 50, -18, col, 1.0))
-    im.alpha_composite(footprint(68, 42, 16, col2, 0.92))
-    return im.filter(ImageFilter.GaussianBlur(0.3))
+    im.alpha_composite(footprint(34, 52, -18, 1.0))
+    im.alpha_composite(footprint(68, 40, 16, 0.92))
+    return im.filter(ImageFilter.GaussianBlur(0.25))
 
 
 def colorize(im: Image.Image, color) -> Image.Image:
@@ -156,64 +160,104 @@ def crop_cover(im: Image.Image, w: int, h: int) -> Image.Image:
     return im.resize((w, h), Image.LANCZOS)
 
 
-def make_background(art_path: Path, font_dir: Path, out_path: Path):
-    art = crop_cover(Image.open(art_path), W, H)
-    # gentle soft-illustration finish: slight bloom, warm brightness, fine grain
-    bloom = art.filter(ImageFilter.GaussianBlur(6))
-    art = Image.blend(art, ImageChops.screen(art, bloom), 0.10)
-    art = ImageEnhance.Color(art).enhance(1.04)
-    art = ImageEnhance.Brightness(art).enhance(1.02)
-    random.seed(5)
-    px = art.load()
-    for y in range(H):
-        for x in range(W):
-            n = random.randint(-4, 4)
-            r, g, b = px[x, y]
-            px[x, y] = (max(0, min(255, r + n)), max(0, min(255, g + n)), max(0, min(255, b + n)))
-    base = art.convert("RGBA")
+def soft_glow(canvas: Image.Image, center, rx, ry, alpha):
+    """Feathered cream radial glow (max alpha at center, fades smoothly to 0)."""
+    layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    px = layer.load()
+    cx, cy = center
+    x0, x1 = max(0, int(cx - rx)), min(W - 1, int(cx + rx))
+    y0, y1 = max(0, int(cy - ry)), min(H - 1, int(cy + ry))
+    for y in range(y0, y1 + 1):
+        dy = (y - cy) / ry
+        for x in range(x0, x1 + 1):
+            dx = (x - cx) / rx
+            d2 = dx * dx + dy * dy
+            if d2 < 1.0:
+                t = 1.0 - d2
+                a = int(alpha * (t * t))
+                px[x, y] = (255, 250, 242, a)
+    canvas.alpha_composite(layer)
 
-    # soft shadow above bottom bar
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+
+def make_pill(canvas: Image.Image, box, icon_img, label, font, icon_color, text_color, icon_pad=9):
+    x0, y0, x1, y1 = box
+    radius = (y1 - y0) // 2
+    # soft shadow
+    sh = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     sd = ImageDraw.Draw(sh)
-    for y in range(380, 400):
-        a = int(55 * ((y - 380) / 20) ** 1.5)
-        sd.line((0, y, W, y), fill=(30, 50, 40, a))
-    base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(2)))
+    sd.rounded_rectangle((x0, y0 + 2, x1, y1 + 2), radius=radius, fill=(25, 45, 40, 52))
+    canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)))
 
-    # white rounded bottom bar
-    bar = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    bd = ImageDraw.Draw(bar)
-    bd.rounded_rectangle((0, 398, W, 486), radius=22, fill=(250, 252, 247, 252))
-    base.alpha_composite(bar)
+    pill = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    pd = ImageDraw.Draw(pill)
+    pd.rounded_rectangle(box, radius=radius, fill=CREAM)
+    canvas.alpha_composite(pill)
 
-    # small white sport chip top-left
-    chip_sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(chip_sh)
-    cd.rounded_rectangle((14, 20, 106, 56), radius=18, fill=(20, 40, 30, 40))
-    base.alpha_composite(chip_sh.filter(ImageFilter.GaussianBlur(3)))
-    chip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    cd = ImageDraw.Draw(chip)
-    cd.rounded_rectangle((14, 18, 106, 54), radius=18, fill=(250, 252, 247, 238))
-    base.alpha_composite(chip)
+    iw, ih = icon_img.size
+    canvas.alpha_composite(icon_img, (x0 + icon_pad, y0 + (y1 - y0 - ih) // 2))
+    d = ImageDraw.Draw(canvas)
+    bb = d.textbbox((0, 0), label, font=font)
+    th = bb[3] - bb[1]
+    d.text((x0 + icon_pad + iw + 5, y0 + (y1 - y0 - th) // 2 - bb[1]), label, font=font, fill=text_color)
 
-    # dark icons on light surfaces
-    icons = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    icons.alpha_composite(colorize(draw_icon_running(160).resize((22, 22), Image.LANCZOS), (34, 118, 108, 255)), (23, 25))
-    icons.alpha_composite(colorize(draw_icon_gear(160).resize((20, 20), Image.LANCZOS), (178, 136, 48, 255)), (14, 408))
-    icons.alpha_composite(colorize(draw_icon_flame(160).resize((16, 16), Image.LANCZOS), (220, 132, 54, 255)), (205, 408))
-    icons.alpha_composite(colorize(draw_icon_steps(160).resize((16, 16), Image.LANCZOS), (38, 126, 120, 255)), (205, 438))
-    base.alpha_composite(icons)
 
+def make_background(art_path: Path, font_dir: Path, out_path: Path):
+    raw = Image.open(art_path).convert("RGB")
+    # Dreamy bokeh backdrop covers full 336x480 (no hard seams), sharp subject layered on top
+    # slightly lower/smaller so her head sits below the clock and feet stay in frame.
+    back = crop_cover(raw, W, H).filter(ImageFilter.GaussianBlur(32))
+    # lift backdrop brightness and warmth
+    back = ImageEnhance.Brightness(back).enhance(1.08).convert("RGBA")
+
+    fh = 424
+    fw = int(round(raw.width * fh / raw.height))
+    fg = raw.resize((fw, fh), Image.LANCZOS).convert("RGBA")
+    # feathered left/right/top alpha so edges melt into the bokeh backdrop
+    mask = Image.new("L", (fw, fh), 255)
+    mp = mask.load()
+    fx, fy = 46, 54
+    for yy in range(fh):
+        for xx in range(fw):
+            a = 255.0
+            if xx < fx:
+                a = min(a, 255.0 * (xx / fx) ** 1.5)
+            if xx > fw - 1 - fx:
+                a = min(a, 255.0 * ((fw - 1 - xx) / fx) ** 1.5)
+            if yy < fy:
+                a = min(a, 255.0 * (yy / fy) ** 1.5)
+            mp[xx, yy] = int(max(0, min(255, a)))
+    fg.putalpha(mask)
+    base = back.copy()
+    base.alpha_composite(fg, ((W - fw) // 2, 58))
+
+    # airy soft illustration finish: gentle bloom
+    rgb = base.convert("RGB")
+    bloom = rgb.filter(ImageFilter.GaussianBlur(6))
+    rgb = Image.blend(rgb, ImageChops.screen(rgb, bloom), 0.06)
+    base = rgb.convert("RGBA")
+
+    # feathered cream glows behind text zones (invisible edges, no frames)
+    soft_glow(base, (258, 66), 104, 86, 200)   # top-right time/date
+    soft_glow(base, (270, 434), 96, 56, 140)   # bottom-right calories/steps
+
+    f_pill = load_font(font_dir, "MiSans-Demibold.ttf", 12)
+    ic_run = colorize(draw_icon_running(160).resize((17, 17), Image.LANCZOS), TEAL_ICON)
+    ic_gear = colorize(draw_icon_gear(160).resize((16, 16), Image.LANCZOS), (168, 122, 38, 255))
+
+    # top-left sport pill & bottom-left settings pill (matching compact pills)
+    make_pill(base, (14, 18, 90, 48), ic_run, "运动", f_pill, TEAL_ICON, FOREST, icon_pad=8)
+    make_pill(base, (14, 430, 90, 460), ic_gear, "设置", f_pill, GOLD, FOREST, icon_pad=8)
+
+    # tiny gold accent dash centered under the clock cluster (center x=252, y=96)
     d = ImageDraw.Draw(base)
-    f_label = load_font(font_dir, "MiSans-Demibold.ttf", 13)
-    f_set = load_font(font_dir, "MiSans-Demibold.ttf", 9)
-    f_unit = load_font(font_dir, "MiSans-Regular.ttf", 10)
-    d.text((52, 27), "运动", font=f_label, fill=(34, 52, 44, 255))
-    bb = d.textbbox((0, 0), "设置", font=f_set)
-    d.text((24 - (bb[2] - bb[0]) / 2 - bb[0], 435), "设置", font=f_set, fill=(74, 94, 84, 255))
-    for txt, y in [("千卡", 410), ("步", 440)]:
-        bb = d.textbbox((0, 0), txt, font=f_unit)
-        d.text((314 - (bb[2] - bb[0]) - bb[0], y), txt, font=f_unit, fill=(95, 112, 102, 255))
+    d.rounded_rectangle((236, 96, 268, 99), radius=1.5, fill=GOLD)
+
+    # bottom-right metric icons (baked, aligned with Lua value positions)
+    ic_flame = colorize(draw_icon_flame(160).resize((18, 18), Image.LANCZOS), GOLD_ICON)
+    ic_steps = colorize(draw_icon_steps(160).resize((18, 18), Image.LANCZOS), TEAL_ICON)
+    # values start at x=254, y=398 / y=430 (font 18, ascent=19 -> glyph top y+4)
+    base.alpha_composite(ic_flame, (230, 406))
+    base.alpha_composite(ic_steps, (230, 438))
 
     base.convert("RGB").save(out_path)
     return base.convert("RGB")
@@ -222,23 +266,26 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
 def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
     im = bg.copy().convert("RGBA")
     d = ImageDraw.Draw(im)
-    f_time = load_font(font_dir, "MiSans-Demibold.ttf", 32)
-    f_sec = load_font(font_dir, "MiSans-Demibold.ttf", 15)
-    f_date = load_font(font_dir, "MiSans-Demibold.ttf", 11)
-    f_val = load_font(font_dir, "MiSans-Demibold.ttf", 16)
+    f_date = load_font(font_dir, "MiSans-Demibold.ttf", 12)
+    f_time = load_font(font_dir, "MiSans-Demibold.ttf", 34)
+    f_sec = load_font(font_dir, "MiSans-Demibold.ttf", 16)
+    f_val = load_font(font_dir, "MiSans-Demibold.ttf", 18)
 
-    def right_text(txt, right, y, font, fill):
-        bb = d.textbbox((0, 0), txt, font=font)
-        d.text((right - (bb[2] - bb[0]) - bb[0], y), txt, font=font, fill=fill)
+    # date right-aligned to 314, y=18 (height 30px hit-safe)
+    date_txt = "2026.12.26 周六"
+    date_bb = d.textbbox((0, 0), date_txt, font=f_date)
+    d.text((314 - (date_bb[2] - date_bb[0]) - date_bb[0], 18), date_txt, font=f_date, fill=FOREST_SOFT)
 
-    time_y = 404
-    right_text("16:42", 140, time_y, f_time, (28, 36, 32, 255))
-    ascent_t = f_time.getmetrics()[0]
-    ascent_s = f_sec.getmetrics()[0]
-    d.text((143, time_y + (ascent_t - ascent_s)), ":50", font=f_sec, fill=(176, 138, 60, 255))
-    d.text((48, 444), "2026.12.26 周六", font=f_date, fill=(104, 120, 110, 255))
-    right_text("328", 282, 405, f_val, (28, 36, 32, 255))
-    right_text("8654", 282, 435, f_val, (28, 36, 32, 255))
+    # time right-aligned to x=260, seconds left-aligned at x=263 (fixed slots, baseline-aligned)
+    ty = 42
+    time_bb = d.textbbox((0, 0), "16:42", font=f_time)
+    d.text((260 - (time_bb[2] - time_bb[0]) - time_bb[0], ty), "16:42", font=f_time, fill=FOREST)
+    sec_y = ty + (f_time.getmetrics()[0] - f_sec.getmetrics()[0])
+    d.text((263, sec_y), ":50", font=f_sec, fill=GOLD)
+
+    # bottom-right values left-aligned after baked icons
+    d.text((254, 400), "328", font=f_val, fill=FOREST)
+    d.text((254, 432), "8654", font=f_val, fill=FOREST)
     im.convert("RGB").save(out_path)
 
 

@@ -8,10 +8,11 @@ from pathlib import Path
 
 MAGIC = 0x1234A55A
 EXPECTED_TAPS = [
-    ("tap_sport", "0100f31000000000", 0, 0, 140, 84),
-    ("tap_alarm", "0100831200000000", 44, 396, 96, 62),
-    ("tap_timer", "0100631200000000", 140, 396, 46, 62),
-    ("tap_settings", "0100631100000000", 0, 396, 44, 84),
+    ("tap_sport", "0100f31000000000", 8, 12, 88, 44),
+    ("tap_alarm_date", "0100831200000000", 156, 10, 168, 32),
+    ("tap_alarm_time", "0100831200000000", 156, 40, 104, 64),
+    ("tap_timer", "0100631200000000", 262, 40, 66, 64),
+    ("tap_settings", "0100631100000000", 8, 424, 88, 44),
 ]
 
 
@@ -115,6 +116,7 @@ def main(path: Path) -> None:
         assert raw[:40].split(b"\0", 1)[0].decode() == name
         assert raw[40:48].hex() == code, (name, raw[40:48].hex())
         img_id, tw, th = struct.unpack_from("<IHH", raw, 48)
+        assert img_id == (0x02000000 | i), (name, hex(img_id))
         assert (tw, th) == (w, h) and sprites[img_id] == (w, h)
         assert rows0[i + 1][:3] == (eid, x, y), (name, rows0[i + 1])
 

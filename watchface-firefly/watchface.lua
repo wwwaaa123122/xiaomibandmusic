@@ -1,11 +1,5 @@
--- 流萤 (Firefly) watchface for Xiaomi Smart Band 9 Pro (n67, 336x480)
--- Layout:
---   top-left: 运动 (native tap -> sports)
---   top-right: time with seconds + date/weekday (clock tap -> alarm, seconds tap -> timer)
---   bottom-left: 设置 (native tap -> settings)
---   bottom-right: calories + steps
--- Native Sec[9] tap zones are emitted by build_face.py; all LVGL widgets are
--- pass-through (CLICKABLE cleared + EVENT_BUBBLE) so taps reach the native layer.
+-- 流萤「春日手信」watchface for Xiaomi Smart Band 9 Pro (n67, 336x480)
+-- Positions must match make_assets.py / build_face.py Sec[9] tap zones.
 local lvgl = require("lvgl")
 local ok_dm, dataman = pcall(require, "dataman")
 
@@ -22,11 +16,10 @@ local function make_font(names, size)
 end
 
 local BOLD = { "MiSans-Demibold", "MiSans-Semibold", "MiSans-Medium", "MiSans-Regular" }
-local MED = { "MiSans-Medium", "MiSans-Regular", "MiSans-Demibold" }
-local f_time = make_font(BOLD, 32)
-local f_sec = make_font(BOLD, 15)
-local f_date = make_font(BOLD, 11)
-local f_val = make_font(BOLD, 16)
+local f_time = make_font(BOLD, 34)
+local f_sec = make_font(BOLD, 16)
+local f_date = make_font(BOLD, 12)
+local f_val = make_font(BOLD, 18)
 
 local function passthrough(obj)
   obj:clear_flag(lvgl.FLAG.CLICKABLE)
@@ -38,7 +31,7 @@ end
 local root = lvgl.Object(nil, {
   w = W,
   h = H,
-  bg_color = 0x000000,
+  bg_color = 0xF6EEE8,
   bg_opa = 255,
   border_width = 0,
   pad_all = 0,
@@ -58,42 +51,48 @@ local function make_label(opts)
   return passthrough(lvgl.Label(root, opts))
 end
 
+-- Top-right date/week, right-aligned to x=314
 local date_opts = {
   text = "----.--.-- ---",
-  text_color = 0x68786E,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 48, y_ofs = 444 },
+  text_color = 0x3E5C54,
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 314), y_ofs = 18 },
 }
 if f_date then date_opts.text_font = f_date end
 local date_lbl = make_label(date_opts)
 
+-- Clock cluster centered at x=252; seconds in separate fixed-position labels so
+-- the HH:MM never shifts when seconds tick.
+-- Measured widths on emulator (MiSans-Demibold 34): HH:MM ~84..104px, worst ~105px;
+-- place time right-aligned at x=260, seconds left-aligned at x=263 (within clock pill glow).
 local time_opts = {
   text = "00:00",
-  text_color = 0x1C2420,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 140), y_ofs = 404 },
+  text_color = 0x1B2E2A,
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 260), y_ofs = 42 },
 }
 if f_time then time_opts.text_font = f_time end
 local time_lbl = make_label(time_opts)
 
 local sec_opts = {
   text = ":00",
-  text_color = 0xB08A3C,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 143, y_ofs = 422 },
+  text_color = 0xBE8A34,
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 263, y_ofs = 61 },
 }
 if f_sec then sec_opts.text_font = f_sec end
 local sec_lbl = make_label(sec_opts)
 
+-- Bottom-right values (baked icons at x=230, labels start at x=254)
 local cal_opts = {
   text = "--",
-  text_color = 0x1C2420,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 405 },
+  text_color = 0x1B2E2A,
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 254, y_ofs = 400 },
 }
 if f_val then cal_opts.text_font = f_val end
 local cal_lbl = make_label(cal_opts)
 
 local steps_opts = {
   text = "--",
-  text_color = 0x1C2420,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 435 },
+  text_color = 0x1B2E2A,
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 254, y_ofs = 432 },
 }
 if f_val then steps_opts.text_font = f_val end
 local steps_lbl = make_label(steps_opts)
@@ -252,7 +251,6 @@ local function bind_data()
   sub("healthCalorie", 0, 100000, function(v) state.cal = v; if state.screenOn then refresh_stats() end end)
 end
 
--- Fallback clock in case dataman is unavailable; stops itself once dataman delivers time.
 local fallback_timer = lvgl.Timer {
   period = 250,
   repeat_count = -1,
@@ -275,7 +273,7 @@ end, debug.traceback)
 if not ok then
   lvgl.Label(root, {
     text = "ERR: " .. tostring(err),
-    text_color = 0xFFFFFF,
+    text_color = 0x1B2E2A,
     align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 8, y_ofs = 8 },
   })
 end

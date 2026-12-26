@@ -36,10 +36,11 @@ APPS = {
 
 # name, app, x, y, w, h  (absolute screen coordinates, 336x480 design)
 TAPS = [
-    ("tap_sport", "sport", 0, 0, 140, 84),
-    ("tap_alarm", "alarm", 44, 396, 96, 62),
-    ("tap_timer", "timer", 140, 396, 46, 62),
-    ("tap_settings", "settings", 0, 396, 44, 84),
+    ("tap_sport", "sport", 8, 12, 88, 44),
+    ("tap_alarm_date", "alarm", 156, 10, 168, 32),
+    ("tap_alarm_time", "alarm", 156, 40, 104, 64),
+    ("tap_timer", "timer", 262, 40, 66, 64),
+    ("tap_settings", "settings", 8, 424, 88, 44),
 ]
 
 
@@ -331,19 +332,18 @@ def build_minimal(template_path: Path, lua_path: Path, bg_png: Path, preview_png
         sec5_rows.append((0x05000000 | idx, 0, off, len(blk)))
 
     sec2_rows = []
-    sprite_ids = {}
-    for tname, app, x, y, w, h in TAPS:
-        if (w, h) not in sprite_ids:
-            blk = encode_n67_rle_indexed(Image.new("RGBA", (w, h), (0, 0, 0, 0)), transparent=True)
-            off = append_blob(blk)
-            img_idx = len(sec2_rows)
-            sprite_ids[(w, h)] = 0x02000000 | img_idx
-            sec2_rows.append((0x02000000 | img_idx, 0, off, len(blk)))
+    sprite_ids = []
+    for idx, (tname, app, x, y, w, h) in enumerate(TAPS):
+        blk = encode_n67_rle_indexed(Image.new("RGBA", (w, h), (0, 0, 0, 0)), transparent=True)
+        off = append_blob(blk)
+        img_id = 0x02000000 | len(sec2_rows)
+        sprite_ids.append(img_id)
+        sec2_rows.append((img_id, 0, off, len(blk)))
 
     sec9_rows = []
     for idx, (tname, app, x, y, w, h) in enumerate(TAPS):
         name40 = tname.encode("ascii")[:39].ljust(40, b"\x00")
-        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[(w, h)], w, h)
+        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[idx], w, h)
         off = append_blob(payload)
         sec9_rows.append((0x09000000 | idx, 0, off, 56))
 
@@ -467,17 +467,16 @@ def build_full(template_path: Path, lua_path: Path, bg_png: Path, preview_png: P
 
     # --- append transparent Sec[2] hit sprites ---
     sec2_rows = []
-    sprite_ids = {}
+    sprite_ids = []
     for idx, (tname, app, x, y, w, h) in enumerate(TAPS):
-        if (w, h) not in sprite_ids:
-            if len(data) & 3:
-                data.extend(b"\x00" * ((-len(data)) & 3))
-            off = len(data)
-            blk = encode_n67_rle_indexed(Image.new("RGBA", (w, h), (0, 0, 0, 0)), transparent=True)
-            data.extend(blk)
-            img_idx = len(sec2_rows)
-            sprite_ids[(w, h)] = 0x02000000 | img_idx
-            sec2_rows.append((0x02000000 | img_idx, 0, off, len(blk)))
+        if len(data) & 3:
+            data.extend(b"\x00" * ((-len(data)) & 3))
+        off = len(data)
+        blk = encode_n67_rle_indexed(Image.new("RGBA", (w, h), (0, 0, 0, 0)), transparent=True)
+        data.extend(blk)
+        img_id = 0x02000000 | len(sec2_rows)
+        sprite_ids.append(img_id)
+        sec2_rows.append((img_id, 0, off, len(blk)))
 
     # --- append Sec[9] action payloads ---
     sec9_rows = []
@@ -486,7 +485,7 @@ def build_full(template_path: Path, lua_path: Path, bg_png: Path, preview_png: P
             data.extend(b"\x00" * ((-len(data)) & 3))
         off = len(data)
         name40 = tname.encode("ascii")[:39].ljust(40, b"\x00")
-        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[(w, h)], w, h)
+        payload = name40 + app_code(app) + struct.pack("<IHH", sprite_ids[idx], w, h)
         assert len(payload) == 56
         data.extend(payload)
         sec9_rows.append((0x09000000 | idx, 0, off, 56))
