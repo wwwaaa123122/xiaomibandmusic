@@ -224,12 +224,6 @@ jobs:
             adb shell uiautomator dump /sdcard/ui_flasher.xml || true
             adb pull /sdcard/ui_flasher.xml ui_flasher.xml || true
             grep -o "自测通过[^<\"]*" ui_flasher.xml | head -2 | tee -a "$GITHUB_STEP_SUMMARY" || true
-            if grep -q "自测通过" ui_flasher.xml && grep -q "自检通过" ui_flasher.xml; then
-              echo "flasher self-test: PASS" | tee -a "$GITHUB_STEP_SUMMARY"
-            else
-              echo "flasher self-test: FAIL" | tee -a "$GITHUB_STEP_SUMMARY"
-              python3 tools/parse_uiautomator.py ui_flasher.xml | head -30 | tee -a "$GITHUB_STEP_SUMMARY" || true
-              exit 1
-            fi
+            python3 tools/check_flasher_ui.py ui_flasher.xml | tee -a "$GITHUB_STEP_SUMMARY"
             adb logcat -d -s AndroidRuntime:E | tail -40 | tee -a "$GITHUB_STEP_SUMMARY" || true
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" | tail -5 | tee -a "$GITHUB_STEP_SUMMARY" || true
