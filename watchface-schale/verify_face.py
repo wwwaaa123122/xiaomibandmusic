@@ -11,11 +11,11 @@ EXPECTED_ID = "120917399903"
 EXPECTED_TITLE = "白猫"
 EXPECTED_STYLES = [("黑袜", 0), ("黑袜", 1), ("白袜", 0), ("白袜", 1)]
 EXPECTED_TAPS = [
-    ("tap_sport", "0100f31000000000", 8, 12, 88, 44),
-    ("tap_alarm_date", "0100831200000000", 156, 10, 168, 32),
-    ("tap_alarm_time", "0100831200000000", 156, 40, 104, 64),
-    ("tap_timer", "0100631200000000", 262, 40, 66, 64),
-    ("tap_settings", "0100631100000000", 8, 424, 88, 44),
+    ("tap_sport", "0100f31000000000", 4, 6, 102, 56),
+    ("tap_alarm_date", "0100831200000000", 150, 6, 178, 34),
+    ("tap_alarm_time", "0100831200000000", 144, 40, 116, 70),
+    ("tap_timer", "0100631200000000", 262, 40, 72, 70),
+    ("tap_settings", "0100631100000000", 4, 420, 102, 54),
 ]
 
 
@@ -49,7 +49,28 @@ def decode_410(blob: bytes) -> tuple[int, int]:
     return w, h
 
 
+def rects_overlap(a, b) -> bool:
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return not (ax + aw <= bx or bx + bw <= ax or ay + ah <= by or by + bh <= ay)
+
+
 def main(path: Path) -> None:
+    # native tap zones: inside 336x480 and mutually non-overlapping
+    for name, _code, x, y, w, h in EXPECTED_TAPS:
+        assert 0 <= x and 0 <= y and x + w <= 336 and y + h <= 480, (name, x, y, w, h)
+    for i in range(len(EXPECTED_TAPS)):
+        for j in range(i + 1, len(EXPECTED_TAPS)):
+            a = EXPECTED_TAPS[i]
+            b = EXPECTED_TAPS[j]
+            assert not rects_overlap(a[2:], b[2:]), (a[0], b[0])
+    # Lua steps/calories tap zones: inside screen, non-overlapping with each other/native taps
+    lua_buttons = {"cal_btn": (216, 388, 114, 42), "steps_btn": (216, 431, 114, 42)}
+    for name, r in lua_buttons.items():
+        assert 0 <= r[0] and 0 <= r[1] and r[0] + r[2] <= 336 and r[1] + r[3] <= 480, (name, r)
+        for tname, _c, x, y, w, h in EXPECTED_TAPS:
+            assert not rects_overlap(r, (x, y, w, h)), (name, tname)
+    assert not rects_overlap(lua_buttons["cal_btn"], lua_buttons["steps_btn"])
     d = path.read_bytes()
     assert struct.unpack_from("<I", d, 0)[0] == MAGIC
     assert d[0x16] == 1
@@ -154,8 +175,16 @@ def main(path: Path) -> None:
     assert files0[0x05000003][1] == files2[0x05000003][1]
     lua = files0[0x05000000][1].decode("utf-8")
     for needle in ("pageOnResume", "pageOnPause", "ScreenStateChangedCB", "timeSecond",
-                   "healthStepCount", "healthCalorie", "bg.bin", "duration = 150"):
+                   "healthStepCount", "healthCalorie", "healthStepTarget", "healthCalorieTarget",
+                   "healthStepProgress", "healthCalorieProgress", "bg.bin",
+                   "START_OPA = 97", "FRAMES = 13", "PERIOD = 15", "MIN_OPA = 1",
+                   "park_veil", "arm_veil", "open_detail", "close_detail", "onClicked",
+                   "步数", "卡路里", "返回"):
         assert needle in lua, needle
+    assert "duration = 150" not in lua, "old 150ms black fade still present"
+    # steps/calories Lua tap areas must be large enough and non-overlapping
+    assert "make_tap_area(216, 388, 114, 42" in lua
+    assert "make_tap_area(216, 431, 114, 42" in lua
     bgs = [files0[0x05000001][1], files0[0x05000003][1]]
     for bg in bgs:
         hdr = struct.unpack_from("<I", bg, 0)[0]
@@ -165,6 +194,7 @@ def main(path: Path) -> None:
     assert bgs[0] != bgs[1], "two styles must have different backgrounds"
 
     # --- AOD faces 1 and 3 ---
+    aod_max_rgb = 0
     for fi, fo in ((1, faces[1]), (3, faces[3])):
         sec = secs(fo)
         assert sec[5][0] == 0 and sec[9][0] == 0
@@ -184,9 +214,20 @@ def main(path: Path) -> None:
                 rawlen, raw = decode_rle(payload[pos : pos + ln])
                 pos += ln
                 assert rawlen == 1024 + lw * lh
+                # AOD palette is dimmed to factor 0.62 (max RGB ~158) to match START_OPA=97
+                pal = raw[:1024]
+                mx = 0
+                for k in range(0, 1024, 4):
+                    b, g, r, a = pal[k : k + 4]
+                    if a:
+                        mx = max(mx, r, g, b)
+                assert mx <= 165, (fi, i, mx)
+                aod_max_rgb = max(aod_max_rgb, mx)
             assert pos == len(payload)
     # both AOD faces share the same native AOD tables
     assert s1[0] == s3[0] and s1[2] == s3[2] and s1[3] == s3[3] and s1[7] == s3[7]
+    # brightest AOD digits are 255 * 0.62 = 158 after dimming (paired with START_OPA=97)
+    assert 150 <= aod_max_rgb <= 165, aod_max_rgb
 
     print("OK", path.name, len(d), "bytes")
     print("face_id", fid, "title", title, "styles", [(n, f"type{t}") for n, t in EXPECTED_STYLES])

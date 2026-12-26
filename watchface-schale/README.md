@@ -1,32 +1,30 @@
 # 白猫 SCHALE 多风格表盘（n67 / 手环 9 Pro 3.1.190）
 
 为小米手环 9 Pro（n67，336×480，固件 3.1.190）自制的 Lua 表盘：同一表盘内置 **黑袜 / 白袜** 两个可切换样式，
-背景使用用户提供的两张 S.C.H.A.L.E. 白猫少女插画，布局与交互和「流萤」表盘保持一致。
+背景使用用户提供的两张 S.C.H.A.L.E. 白猫少女插画。
 
-产物：`../dist/vela_schale.bin`（731,000 字节，普通表盘资源，**不是固件**），表盘 ID `120917399903`，标题「白猫」。
+产物：`../dist/vela_schale.bin`（747,033 字节，普通表盘资源，**不是固件**），表盘 ID `120917399903`，标题「白猫」。
 
 ![preview](assets/preview.png)
 
 ## 设计
 
 - **两张全屏背景**：用户提供的 1050×1498 插画（宽高比 0.7009，与 336×480 的 0.7 几乎一致），
-  无拉伸裁切为 336×480 全屏；两张图构图相同，仅袜子颜色不同，对应两个样式：
+  无拉伸裁切为 336×480 全屏；两张图构图相同，仅袜子颜色不同：
   - **黑袜**（默认，`theme1`）：黑色连裤袜
   - **白袜**（`theme2`）：白色连裤袜
 - **统一配色**：深海军蓝文字（`#17233F` / `#34486E`）+ 暖金秒与装饰（`#B8862F`），呼应水手服、红领结与金铃铛；
   不加大色块/边框/卡片，背景图保持完整可见。
-- **角落胶囊**（两样式共用同一套圆角胶囊）：
+- **角落胶囊**：
   - 左上：半透明奶油色「运动」胶囊（天蓝跑步图标 + 深海军蓝文字）
   - 左下：同款「设置」胶囊（金色齿轮图标 + 深海军蓝文字）
-- **右上悬浮时钟**：
-  - 日期 + 星期（12px，右对齐 x=314）
-  - `HH:MM`（34px 深海军蓝）+ `:SS`（16px 暖金，按字体基线对齐，固定槽位，秒跳动不推动主时间）
-  - 下方一条短金色装饰线
-  - 背后加**羽化奶油色柔光**（无边界、无黑框）保证在蓝天/白发背景上可读
-- **右下运动数据**：火焰 + 卡路里、脚印 + 步数（18px，图标烘焙进背景，数值左对齐 x=254），背后同样有柔光。
-- **息屏显示（AOD）**：原生低功耗 AOD，大号描边时间 + 日期/星期 + 电量图标，配色为青/金色；
-  每个样式各配一个 AOD face，切换样式后自动配对对应 AOD。
-- **亮屏动画**：亮屏/返回表盘时黑色遮罩 150ms 淡出。
+- **右上悬浮时钟**：日期 + 星期（12px，右对齐 x=314）、`HH:MM`（34px 深海军蓝）、`:SS`（16px 暖金，基线对齐、固定槽位）、
+  短金色装饰线，背后加羽化奶油色柔光（无边界、无黑框）。
+- **右下运动数据（已放大）**：火焰 + 卡路里、脚印 + 步数，数值字号 **18px → 20px**、图标 **18px → 20px**；
+  两行分别是独立的点击区域，可打开表盘内「卡路里」/「步数」详情界面。
+- **息屏显示（AOD）**：原生低功耗 AOD，大号描边时间 + 日期/星期 + 电量图标，青/金色；按参考方案整体压暗到 **0.62**。
+- **亮屏渐显**：参考 [jeremisty99/miband9pro-brightness-fade](https://github.com/jeremisty99/miband9pro-brightness-fade)，
+  不再是「全黑再淡入」，而是从 97/255 黑度平滑升到全亮（详见下文）。
 
 ## 样式切换（同一表盘内）
 
@@ -39,38 +37,78 @@ header `faceCount=4`、`feature=0x06`（多风格 + AOD），由系统原生「�
 4. 点底部 **✓** 保存；选择会写入 `config.json` 的 `theme_id`（0=黑袜，2=白袜），重启后保持。
 5. 息屏时自动使用当前样式配对的 AOD face。
 
-> 模拟器实拍：轮播页 `screenshots/emulator_carousel.png`，样式编辑（黑袜）`screenshots/emulator_style_editor_black.png`，
-> 样式编辑（白袜）`screenshots/emulator_style_editor_white.png`，主屏 `screenshots/emulator_main_black.png` / `emulator_main_white.png`，
-> AOD `screenshots/emulator_aod.png`。
+## 亮屏渐显（参考 brightness-fade）
+
+旧实现：`255 → 0` 全黑遮罩 150ms 淡出，抬腕先闪黑、再变亮，观感差。
+现按参考仓库的「AOD 素材亮度 × 系数 ↔ 遮罩起点」配对方案改造：
+
+| 参数 | 本表盘 | 说明 |
+| --- | --- | --- |
+| AOD 亮度系数 | **0.62** | 原生 AOD 调色板 RGB 整体 ×0.62，最亮数字 255→158 |
+| `START_OPA` | **97** | `255 × (1−0.62)=97`，主屏首帧不再全黑 |
+| `FRAMES` / `PERIOD` | **13 / 15ms** | `step=8`，13 帧（97,89,…,1），约 **195ms**；比参考仓库的 320ms 更短 |
+| `MIN_OPA` | **1** | 末帧 `1→0`，收尾不突变 |
+| 点击处理 | `CLICKABLE` 关闭 + `EVENT_BUBBLE` + `park_veil()` | 遮罩不拦截触摸；结束后移出屏幕并隐藏 |
+| 熄屏预置 | `arm_veil()` | 熄屏/AOD 时预置 `bg_opa=97` 的全屏遮罩，下次点亮首帧即衔接 |
+
+实测点亮序列（见 `screenshots/wake_fade_sequence.png`，亮度为 336×466 设计区 RGB 均值）：
+
+- AOD 息屏：均值 `2.3 / 4.7 / 4.6`（已压暗）
+- 亮屏首帧（243ms 截图，受模拟器截图延迟影响）：`99.7 / 103.2 / 122.8`（约为全亮的 62% 起点，非黑屏）
+- 渐亮中：`109.7 / 113.6 / 135.2`
+- 全亮：`119.8 / 124.1 / 147.7`
+
+亮度单调上升，没有「黑闪」或「先亮后暗」的下凹。日志：`Screen state: AOD-->ON` → `pageOnResume` → 无 Lua 错误。
 
 ## 布局与交互
 
-| 区域 | 显示 | 点击动作 | 实现 |
-| --- | --- | --- | --- |
-| 左上胶囊 `(14,18) 76×30` | 运动（跑步图标 + 文字） | 打开运动 | 原生 `Sec[9]`，应用码 `0x10f2` |
-| 右上日期 `(156,10) 168×32` | 日期/星期 | 打开闹钟 | 原生 `Sec[9]`，应用码 `0x1282` |
-| 右上时钟 `(156,40) 104×64` | `HH:MM` | 打开闹钟 | 原生 `Sec[9]`，应用码 `0x1282` |
-| 右上秒 `(262,40) 66×64` | 金色 `:SS` | 打开计时器 | 原生 `Sec[9]`，应用码 `0x1262` |
-| 左下胶囊 `(14,430) 76×30` | 设置（齿轮图标 + 文字） | 打开设置 | 原生 `Sec[9]`，应用码 `0x1162` |
+### 原生 `Sec[9]` 热区（已放大，互不重叠）
 
-热区使用 n67 原生 `Sec[9]` 机制（Lua 控件全部清除 `CLICKABLE`、设置 `EVENT_BUBBLE`，触摸穿透到原生层），
-不依赖 shell/`am start`。每个热区使用独立的 `Sec[2]` 透明图 ID（不能共用，否则原生渲染器会把不同热区绑到同一控件）。
-两个样式共用同一组 `Sec[2]`/`Sec[9]` 热区，因此切换样式后点击区域不变。
+| 区域 | 热区 `(x,y,w,h)` | 显示 | 点击动作 | 应用码 |
+| --- | --- | --- | --- | --- |
+| 左上胶囊 | `(4,6,102,56)` | 运动（跑步图标 + 文字） | 打开运动 | `0x10f2` |
+| 右上日期 | `(150,6,178,34)` | 日期/星期 | 打开闹钟 | `0x1282` |
+| 右上时钟 | `(144,40,116,70)` | `HH:MM` | 打开闹钟 | `0x1282` |
+| 右上秒 | `(262,40,72,70)` | 金色 `:SS` | 打开计时器 | `0x1262` |
+| 左下胶囊 | `(4,420,102,54)` | 设置（齿轮图标 + 文字） | 打开设置 | `0x1162` |
+
+热区比上一版整体放大约一圈（例如运动 88×44→102×56、设置 88×44→102×54、时钟 104×64→116×70、秒 66×64→72×70），
+但仍紧贴对应视觉元素，不覆盖相邻区域；`verify_face.py` 会检查热区在 336×480 内且两两不重叠。
+每个热区仍使用独立的 `Sec[2]` 透明图 ID。
+
+### 右下角卡路里 / 步数（Lua 点击区 + 表盘内独立详情页）
+
+| 区域 | Lua 热区 `(x,y,w,h)` | 显示 | 点击动作 |
+| --- | --- | --- | --- |
+| 右下第一行 | `(216,388,114,42)` | 火焰 + 卡路里数值（20px） | 打开「卡路里」详情界面 |
+| 右下第二行 | `(216,431,114,42)` | 脚印 + 步数数值（20px） | 打开「步数」详情界面 |
+
+说明：手环 9 Pro 的表盘原生跳转记录只支持 16 位系统应用编号，步数/活力指标共用 `0x113`（只能打开「活力指标」首页，
+没有直达卡路里/步数子页的参数；已通过固件/模拟器实测确认）。因此这两个入口做成**表盘内独立详情界面**，满足
+「点步数进步数界面、点卡路里进卡路里界面」：
+
+- 深海军蓝全屏详情页：标题「步数 / 卡路里」、副标题「今日步数 / 今日消耗」、大号当前值 + 单位（步 / 千卡）、
+  目标（`healthStepTarget` / `healthCalorieTarget`）、进度条与完成百分比（由当前值/目标计算，缺目标时用
+  `healthStepProgress` / `healthCalorieProgress`）。
+- 底部奶油色「返回」胶囊，点击返回主屏；点击详情页空白处也返回。
+- 数据全部来自 `dataman` 实时订阅（`healthStepCount` / `healthCalorie` / `healthStepTarget` / `healthCalorieTarget` /
+  `healthStepProgress` / `healthCalorieProgress`）。
+- 详情页打开时遮罩会盖住主屏并吞掉 Lua 点击；顶部/左下原生 `Sec[9]` 热区仍由系统层处理，返回请点底部「返回」或空白处。
+
+模拟器实拍：`screenshots/emulator_detail_calories.png`、`screenshots/emulator_detail_steps.png`。
 
 ## 文件
 
-- `watchface.lua`：主屏 Lua（LVGL 标签、`dataman` 时间/日期/步数/卡路里订阅、150ms 淡入、`ScreenStateChangedCB` 生命周期）
-- `make_assets.py`：把两张原图合成为 336×480 背景（柔光、胶囊、图标），并生成两个单样式预览和双样式对比预览
+- `watchface.lua`：主屏 + 样式共用 Lua（LVGL 标签、`dataman` 时间/日期/步数/卡路里/目标订阅、150ms 旧动画已替换为参考方案的 13×15ms 渐显、步骤/卡路里详情页、`ScreenStateChangedCB` 生命周期）
+- `make_assets.py`：生成两张 336×480 背景（柔光、胶囊、20px 图标）、单样式预览和双样式对比预览
 - `assets/source_black.jpg` / `assets/source_white.jpg`：用户提供的两张 1050×1498 原图
-- `assets/background_black.png` / `assets/background_white.png`：336×480 主屏背景（含胶囊、图标、柔光）
-- `assets/preview_black.png` / `assets/preview_white.png`：单样式 336×480 预览（含示例时间/数据）
+- `assets/background_black.png` / `assets/background_white.png`：336×480 主屏背景
+- `assets/preview_black.png` / `assets/preview_white.png`：单样式 336×480 预览
 - `assets/preview.png`：双样式并排预览（`dist/vela_schale_preview.png` 同图）
-- `base/n67_lua_face_template.bin`：官方 n67 3.1.190 Lua 表盘底包（sha256 `c4aa90c1…`）
-- `build_face.py`：构建 4-face 多风格表盘二进制
-- `verify_face.py`：结构校验脚本
-- `screenshots/`：模拟器实拍（主屏两样式、轮播页、样式编辑页、AOD）
-
-图标（跑步/齿轮/火焰/脚印）由 `make_assets.py` 用 Pillow 自绘。
+- `base/n67_lua_face_template.bin`：官方 n67 3.1.190 Lua 表盘底包
+- `build_face.py`：构建 4-face 多风格表盘二进制（AOD 调色板 ×0.62）
+- `verify_face.py`：结构校验（热区不重叠、Lua 参数/详情页、AOD 压暗、多风格类型字节等）
+- `screenshots/`：主屏两样式、轮播、样式编辑、卡路里/步数详情、压暗 AOD、亮屏渐显序列
 
 ## 构建
 
@@ -81,10 +119,9 @@ python3 watchface-schale/build_face.py
 python3 watchface-schale/verify_face.py dist/vela_schale.bin
 ```
 
-可选参数：
+模拟器部署目录：
 
 ```bash
-# 同时生成模拟器部署目录（模拟器 LVGL v9，bg.bin 用 v9 ARGB8888）
 python3 watchface-schale/build_face.py --emu-dir /tmp/schale_emu
 ```
 
@@ -96,61 +133,55 @@ python3 watchface-schale/build_face.py --emu-dir /tmp/schale_emu
 2. 选择**本地安装表盘** → 选择 `dist/vela_schale.bin`。
 3. 安装后在表盘列表选择「白猫」；默认样式为「黑袜」。
 4. 切换样式：长按表盘 → 编辑 → 样式 → 上下滑动选「黑袜 / 白袜」→ 点 ✓ 保存。
-5. 息屏显示：在手表系统设置中开启息屏显示/AOD；表盘二进制已包含两个普通样式 + 两个配对 AOD face。
-6. 首次亮屏约 150ms 淡入；点击时间/日期进闹钟、点击金色秒进计时器、左上运动、左下设置。
+5. 息屏显示：在手表系统设置中开启息屏显示/AOD；表盘已包含两个普通样式 + 两个配对 AOD face。
+6. 点击时间/日期→闹钟，点击金色秒→计时器，左上→运动，左下→设置；右下卡路里/步数→对应详情界面。
 
-> 这是普通表盘文件，不修改固件、不写 `/dev/flash_ap`；不要和之前的固件修补混淆。
+> 这是普通表盘文件，不修改固件、不写 `/dev/flash_ap`。
 
 ## 技术细节（n67）
 
 - **多风格 face 顺序**：`Face[0]` 黑袜主屏、`Face[1]` 黑袜 AOD、`Face[2]` 白袜主屏、`Face[3]` 白袜 AOD；
-  header `0x1C=4`、`0x1E=0x06`（多风格 + AOD）。每个 face 记录为 `0xA0` 字节（`0x58` 头 + `0x48` 名称块）。
-- **AOD 类型标记（关键）**：n67 固件 `binary_parse_get_theme_info()` 从 face 名称块偏移 **+0x44**（即 face 偏移 `+0x9c`）
-  读取低 2 位作为 face 类型：`0` = 普通样式，`1` = AOD。名称文本写在名称块前 `0x40` 字节，**不能把整个 `0x48` 名称块清零**，
-  否则 AOD 标记会丢失：样式编辑器会把 AOD face 当成普通样式列出，且 `theme_type_info` 全部变成 `type=0`。
-  本表盘按 `黑袜/黑袜/白袜/白袜` 写入名称，并分别设置类型字节 `0/1/0/1`；模拟器重载资源后自动生成的 `watchface_list` 条目为：
+  header `0x1C=4`、`0x1E=0x06`。每个 face 记录 `0xA0` 字节（`0x58` 头 + `0x48` 名称块）。
+- **AOD 类型标记**：face 名称块偏移 **+0x44**（face 偏移 `+0x9c`）低 2 位：`0` 普通样式，`1` AOD；
+  名称文本写在前 `0x40` 字节，不能把整个 `0x48` 名称块清零。模拟器重载后生成
   `[("黑袜",0), ("黑袜",1), ("白袜",0), ("白袜",1)]`，样式编辑器只显示两个普通样式。
-- **主屏资源**：每个普通 face 的 `Sec[5]` 包含自己的 Lua + 两份背景（模仿官方模板布局）：
-  `Face[0]` 引用 `_lua/theme1/theme1.lua`（EID `0x05000000`）+ 两份 `bg.bin`；
-  `Face[2]` 引用 `_lua/theme2/theme2.lua`（EID `0x05000002`）+ 两份 `bg.bin`。
-  Lua 中 `DIR = SCRIPT_PATH`，因此各自加载自己目录下的 `bg.bin`。
-- **主屏图片格式**：n67 固件使用 LVGL v8，Lua `lvgl.Image` 读取 `_lua/themeN/bg.bin`；
-  使用 LVGL v8 I8 索引图（`cf=0x0a`，4 字节头 + 1024 字节 BGRA 调色板 + 8 位索引），每张 162,308 字节。
-  模拟器镜像使用 LVGL v9，因此 `--emu-dir` 额外生成 v9 ARGB8888 的 `bg.bin` 用于验证。
-- **原生图片块**：预览/透明热区图/AOD 列表使用 n67 的 `0x00000410` RLE I8 块
-  （12 字节块头 + `e0 21 a5 5a` + `u32(1 | raw_len<<4)` + LVGL RLE 数据）。
-- **预览**：两个普通 face 各有一个 230×328 原生 RLE 预览块，`Face[0]+4` 与 `Face[2]+4` 分别指向黑袜/白袜预览；
-  header `0x20` 指向黑袜预览。轮播页/样式编辑页使用对应样式的预览图。
-- **AOD**：两个 AOD face 复用同一套模板原生 AOD 布局（时间/日期/星期/电量），调色板重编码为青/金色；AOD 不执行 Lua。
-- **亮屏动画**：Lua 在 UI 最上层创建黑色遮罩，`fade:Anim{start_value=255,end_value=0,duration=150}`，
-  在 `pageOnResume` / `ScreenStateChangedCB` 屏幕变为 ON 时触发；完成后隐藏遮罩。
+- **主屏资源**：`Face[0]` 的 `Sec[5]` 含 `_lua/theme1/theme1.lua`（EID `0x05000000`）+ 两份 `bg.bin`；
+  `Face[2]` 含 `_lua/theme2/theme2.lua`（EID `0x05000002`）+ 两份 `bg.bin`。Lua 通过 `SCRIPT_PATH` 加载各自 `bg.bin`。
+- **主屏图片**：LVGL v8 I8 索引图（`cf=0x0a`，4 字节头 + 1024 字节 BGRA 调色板 + 8 位索引），每张 162,308 字节。
+  模拟器镜像使用 LVGL v9，`--emu-dir` 另生成 v9 ARGB8888 `bg.bin`。
+- **原生图片块**：预览/热区透明图/AOD 列表使用 `0x00000410` RLE I8 块。
+- **AOD 压暗**：`build_face.py` 的 `recolor_aod_list_payload()` 在青/金重着色后调用
+  `dim_palette_bgra(pal, 0.62)`，只缩放 RGB、保持 alpha；AOD 数字最亮通道 255→158。
+- **渐显**：`veil` 为全屏黑对象，`bg_opa` 初始 `START_OPA=97`；`veil_timer` 每 15ms 把 `bg_opa` 设为
+  `97,89,81,73,65,57,49,41,33,25,17,9,1`（13 帧），下一拍暂停并 `park_veil()`（`bg_opa=0`、`1×1`、移到 `-10,-10`、`HIDDEN`）。
+  熄屏/AOD 时 `arm_veil()` 预置 97 并暂停，保证下次点亮首帧即被 97/255 遮罩盖住。
+- **点击**：`veil` 关闭 `CLICKABLE`、开启 `EVENT_BUBBLE`，并停在屏幕外；Lua 卡路里/步数点击区与详情页返回按钮独立可点，
+  与原生 `Sec[9]` 热区不重叠。
 - **数据**：`dataman.subscribe` 订阅 `timeHour/timeMinute/timeSecond/dateYear/dateMonth/dateDay/dateWeek`、
-  `healthStepCount`、`healthCalorie`（值 `// 256` 解码，带 `0x7FFF0000` 哨兵过滤）；同时保留 `os.date` 兜底时钟。
+  `healthStepCount`、`healthCalorie`、`healthStepTarget`、`healthCalorieTarget`、`healthStepProgress`、`healthCalorieProgress`
+  （值 `// 256` 解码，带 `0x7FFF0000` 哨兵过滤）。
 
 ## 模拟器验证记录
 
-环境：Vela 模拟器（Vela 5.0 miwear watch 镜像，466×466 **圆屏**；n67 设计 336×480 位于左上角）。
+环境：Vela 模拟器（Vela 5.0 miwear watch 镜像，466×466 圆屏；n67 设计 336×480 位于左上角）。
 
-- **原生多风格解析**：首次加载时模拟器重载 `resource.bin`，自动生成的 `theme_type_info` 为
-  `[("黑袜","0"), ("黑袜","1"), ("白袜","0"), ("白袜","1")]`，与二进制 4 个 face 一一对应。
-- **样式切换**：长按 → 轮播页（白猫 / 耗电等级 1 / 编辑）→ 编辑 → 样式页；上下滑动只在两个普通样式间切换，
-  不出现 AOD；切到白袜时日志 `miwear_lua_run: run script: .../_lua/theme2/theme2.lua`，保存后 `config.json` 的 `theme_id` 变为 `2`；
-  重启后仍以 `theme2.lua` 启动，主屏显示白袜背景。
-- **AOD**：设置 `persist.screen.aod_mode=2`（AUTO）后，日志出现
-  `Screen state: ON-->AOD`、`watchface_config_on_watchface_visible_changed ... is_aod = 1, is_visible = 1`、
-  `watchface_aod_create: set aod watchface(120917399903)`，截图见 `screenshots/emulator_aod.png`。
-- **热区**：正式包右上角直接实测：点击 `HH:MM` → `com.xiaomi.miwear.alarm`，点击金色秒 → `com.xiaomi.miwear.timer`
-  （日志 `insert_app_to_list ... start_source = 9`）。另用同一构建器把 5 个相同应用码热区移到模拟器圆屏内的离散触点，
-  逐个独立实测结果为：`com.xiaomi.miwear.sports`、`com.xiaomi.miwear.alarm`、`com.xiaomi.miwear.timer`、
-  `com.xiaomi.miwear.alarm`、`com.xiaomi.miwear.settings`（均为 `start_source = 9`）。
-  正式包坐标由 `verify_face.py` 校验；左下胶囊 `y=430` 超出 466 圆屏底部圆弧，圆屏模拟器边缘会裁掉，真机 336×480 矩形屏可见可点。
-- `verify_face.py` 校验通过：header/4 face/两个预览/两套主屏 Lua+bg/每热区独立 `Sec[2]` 透明图/共享 `Sec[9]` 应用码/
-  两个 AOD face 的名称类型字节与 6 个 AOD 图片列表全部结构正确。
+- **原生多风格**：4 个 face 类型 `0/1/0/1`；长按 → 编辑 → 样式 可在黑袜/白袜间切换，日志加载 `theme2.lua`/`theme1.lua`，
+  `config.json` 的 `theme_id` 在 `2`/`0` 间切换并保持。
+- **亮屏渐显**：`persist.screen.aod_mode=2` 进入 AOD（截图 `screenshots/emulator_aod.png`，调色板已压暗）；
+  发送电源键 `AOD-->ON` 后抓帧，亮度均值 `AOD 2.3 → 首帧 99.7 → 渐亮 109.7 → 全亮 119.8`（见 `screenshots/wake_fade_sequence.png`），
+  无黑闪、无下凹，`pageOnResume` 正常，无 Lua 报错。
+- **卡路里/步数界面**：直接点右下卡路里热区（模拟器离散触点 `g=(4,6)`）打开卡路里详情，显示目标 `400 千卡`、`完成 0%`；
+  步数详情用临时上移的同尺寸热区实测，显示目标 `6000 步`、`完成 0%`；点「返回」(`g=(3,6)`) 回到主屏。
+- **原生热区**：放大后的正式包直接实测 `HH:MM` → `com.xiaomi.miwear.alarm`、金色秒 → `com.xiaomi.miwear.timer`
+  （`start_source=9`）；另用同一构建器把 5 个相同应用码热区移到模拟器圆屏内的离散触点逐个实测，依次打开
+  `com.xiaomi.miwear.sports` / `alarm` / `timer` / `alarm` / `settings`（均 `start_source=9`）。
+- **结构校验**：`verify_face.py` 通过：4 face、两个预览、两套主屏 Lua+bg、每热区独立 `Sec[2]`、共享 `Sec[9]` 应用码、
+  热区放大后不重叠、Lua 含 `START_OPA=97/FRAMES=13/PERIOD=15/MIN_OPA=1/park_veil` 与详情页、AOD 调色板最亮 158。
 
 ## 下载
 
 - 表盘：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_schale.bin>
 - 预览：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_schale_preview.png>
-- 表盘 ID：`120917399903`（与流萤表盘 `120917399902` 不冲突）
-- 大小：731,000 字节
-- SHA-256：`eb8215c11f62e59fbbef5f030be4ace874b9fc6167855e2d4c093f591b0d0725`
+- 表盘 ID：`120917399903`
+- 大小：747,033 字节
+- SHA-256：`9f6e96893c82d529ca95d08192901637431beacd90e5b06f793cab2b757cabd7`

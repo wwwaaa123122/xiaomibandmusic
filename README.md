@@ -33,10 +33,11 @@
    - 源码、素材、预览与说明见 `watchface-firefly/README.md`。
 7. **`watchface-schale/`（白猫 SCHALE 多风格 Lua 表盘，含 AOD）**
    - 336×480 n67 表盘，使用用户提供的两张白猫少女插画作为背景，同一表盘内置「黑袜 / 白袜」两个可切换样式。
-   - 布局与交互同流萤表盘：左上运动胶囊、左下设置胶囊、右上悬浮时间+金色基线对齐秒+日期、右下卡路里/步数；
-     长按表盘 → 编辑 → 样式 可上下滑动切换黑袜/白袜，原生 `faceCount=4`（2 普通样式 + 2 配对 AOD）。
-   - 支持 150ms 亮屏淡入、青/金色原生 AOD；产物 `dist/vela_schale.bin`（表盘 ID `120917399903`，标题「白猫」）。
-   - 源码、素材、预览与说明见 `watchface-schale/README.md`。
+   - 左上运动胶囊、左下设置胶囊、右上悬浮时间+金色基线对齐秒+日期；热区已放大且互不重叠；右下卡路里/步数放大到 20px，
+     并各自打开表盘内「卡路里 / 步数」详情界面（目标、进度条、返回）。
+   - 亮屏渐显参考 `jeremisty99/miband9pro-brightness-fade`：AOD 素材 ×0.62、遮罩起点 97/255、13 帧×15ms（约 195ms）、
+     收尾 `park_veil()`，无黑闪/亮度下凹；支持青/金色原生 AOD。
+   - 产物 `dist/vela_schale.bin`（表盘 ID `120917399903`，标题「白猫」）；源码、素材、预览与说明见 `watchface-schale/README.md`。
 
 > 仅用于互操作与安全研究，不包含 Azki 付费资源，也不提供绕过付费授权的方法。
 
@@ -133,7 +134,7 @@ CI（`.github/workflows/build.yml`）会自动构建以上全部 RPK 与 APK 并
   - `band`（互联接收端）播放 `demo.wav` 成功；修复了首次点播放 `audio.src` 为空、SVG 图标不加载、歌单异步加载后列表不刷新等问题。
 - **Android 模拟器**：`.github/workflows/build.yml` 的 `android-test` job 在 GitHub Actions（Ubuntu + KVM）上用 API 28 x86_64 模拟器安装并启动 `VelaMusic.apk`，通过 `uiautomator dump` 检查界面文本、确认无崩溃（结果见 job 的 Step Summary）。
 - **流萤表盘**：Vela 模拟器加载 `120917399902` 主屏与 AOD 正常；点击热区实测分别打开 `com.xiaomi.miwear.sports` / `alarm` / `timer` / `settings`；`verify_face.py` 结构校验通过，截图与日志见 `watchface-firefly/README.md`。
-- **白猫多风格表盘**：Vela 模拟器加载 `120917399903` 正常，原生解析出 4 个 face（`黑袜/黑袜/白袜/白袜`，类型 `0/1/0/1`）；长按 → 编辑 → 样式 可在黑袜/白袜间切换并持久化，AOD 自动配对；5 个原生热区应用码实测打开 `sports` / `alarm` / `timer` / `settings`；`verify_face.py` 结构校验通过，详见 `watchface-schale/README.md`。
+- **白猫多风格表盘**：Vela 模拟器加载 `120917399903` 正常，原生解析出 4 个 face（`黑袜/黑袜/白袜/白袜`，类型 `0/1/0/1`）；长按 → 编辑 → 样式 可在黑袜/白袜间切换并持久化；AOD 调色板压暗 ×0.62 后，亮屏渐显实测亮度单调上升（AOD→首帧→渐亮→全亮，无黑闪）；放大后的 5 个原生热区应用码实测打开 `sports` / `alarm` / `timer` / `settings`，右下卡路里/步数打开各自详情页并支持返回；`verify_face.py` 结构校验通过，详见 `watchface-schale/README.md`。
 - 手机 ↔ 手环的真实 interconnect 握手仍需真机 + 小米运动健康（模拟器内没有 Mi Fitness 服务与手环）。
 
 ## 关键发现（固件逆向）
