@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.Sync
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,12 +8,12 @@ plugins {
 val firmwareDir = rootProject.file("../firmware")
 val generatedAssetsDir = layout.buildDirectory.dir("generated/firmwareAssets")
 
-val syncFirmwareAssets by tasks.registering(Copy::class) {
-    description = "Copy the two flash-format firmware images from ../firmware into APK assets"
+val syncFirmwareAssets by tasks.registering(Sync::class) {
+    description = "Sync the two firmware images from ../firmware into APK assets (removes stale images)"
     from(firmwareDir) {
         include(
             "vela_ap_3.1.190_btfix_flash.bin",
-            "vela_ap_3.1.190_stock_flash.bin"
+            "vela_ap_3.1.190_stock.bin"
         )
     }
     into(generatedAssetsDir)
@@ -25,8 +27,8 @@ android {
         applicationId = "com.velamusic.flasher"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     sourceSets["main"].assets.srcDir(generatedAssetsDir)

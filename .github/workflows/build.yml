@@ -156,7 +156,7 @@ jobs:
       - name: Verify bundled firmware assets
         run: |
           unzip -l firmware-flasher/app/build/outputs/apk/debug/app-debug.apk \
-            | grep -E "assets/vela_ap_3\.1\.190_(btfix|stock)_flash\.bin"
+            | grep -E "assets/vela_ap_3\.1\.190_(btfix_flash|stock)\.bin"
 
       - uses: actions/upload-artifact@v4
         with:

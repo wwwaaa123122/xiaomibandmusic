@@ -7,6 +7,11 @@
 
 > ⚠️ **高风险**：这是修改后的未签名固件镜像，仅适用于 n67 3.1.190。
 > 刷写前请备份数据、确认电量充足，并接受变砖风险。详见文末「风险与恢复」。
+>
+> **2026-12-26 真机反馈：`vela_ap_3.1.190_btfix_flash.bin` 刷入后手环黑屏、触摸/充电无反应。请勿再刷该修补镜像！**
+> 请使用 Android App 的 **FAC 急救模式 + 原厂 `vela_ap_3.1.190_stock.bin`** 尝试恢复（见 6.2 节）。
+> 事故原因仍在排查：可能是修补镜像本身在启动早期崩溃，或正常模式下 lcproto 直接写
+> `/dev/flash_ap` 与官方 `update_app` 写入语义不同；在真机验证前修补镜像仅作研究用途。
 
 ---
 
@@ -190,25 +195,27 @@ lcproto 实现（`0xC122076` 附近）。
 
 ### 5.1 Android App `firmware-flasher/`（推荐真机使用）
 
-独立 APK：`dist/VelaFirmwareFlasher.apk`（包名 `com.velamusic.flasher`，应用名
-「Vela 固件刷写」，minSdk 24 / targetSdk 34，约 11 MB）。
+独立 APK：`dist/VelaFirmwareFlasher.apk`（v1.1.0+，包名 `com.velamusic.flasher`，应用名
+「Vela 固件刷写」，minSdk 24 / targetSdk 34，约 16 MB）。
 
-- 内置修补镜像 `btfix_flash` 与原厂恢复镜像 `stock_flash`（构建时从 `firmware/` 拷贝，
-  运行时校验自检头与 SHA-256）。
+- 内置原厂急救镜像 `vela_ap_3.1.190_stock.bin`（与 AzkiDeck 急救镜像相同，默认）与
+  实验性修补镜像 `vela_ap_3.1.190_btfix_flash.bin`（已报告黑屏，勿用）。
+- **FAC 急救模式**：设备名含 `FAC`（如 `N67-FAC-BT`）时自动启用；跳过 `00AT^START`，
+  依次探测 `/dev/flash_ap`、`/dev/flashap`、`/dev/ap`，按 AzkiDeck 急救流程写入原厂
+  `stock.bin`（magic0 `ffffffff`）。
 - 自带 BLE 扫描/连接/GATT 通知/写队列；连接后 `requestMtu(517)`，写分片取
   `clamp(mtu-3, 20, 490)`，被拒绝自动降到 20。
-- UI 提供镜像选择、设备列表、风险确认、进度条、协议日志与「协议自测（mock 设备）」。
+- UI 提供镜像选择、设备列表、急救模式勾选、风险确认、进度条、协议日志与 mock 自测。
 - 首次扫描会按系统版本申请权限：Android 12+ 为「附近设备/蓝牙」权限，
   Android 11 及以下为定位权限。
-- 刷写流程与 `tools/flasher.js` / `tools/flash_ap.py` 一致；探测 `/dev/flash_ap` 失败
-  会直接中止，不发送写入命令。
 
-使用步骤：
+使用步骤（黑屏恢复请先看 6.2 节）：
 
 1. 安装 `dist/VelaFirmwareFlasher.apk`；
-2. 等待镜像自检通过（恢复原厂时切换到原厂镜像）；
+2. 默认加载原厂急救镜像，等待自检通过（修补镜像已标记为实验性，勿用）；
 3. 可先点「协议自测（mock 设备，不连手环）」验证 App 逻辑；
-4. 点「扫描手环」，在列表中选择手环并等待 `lcproto 服务就绪`；
+4. 点「扫描手环」，在列表中选择手环并等待 `lcproto 服务就绪`；名称含 `FAC` 会自动
+   勾选「急救模式」；
 5. 勾选风险确认 →「开始刷入 /dev/flash_ap」，等待日志出现
    `发送结束 ... completed=true` 与手环重启。
 
@@ -320,14 +327,30 @@ adb shell am start -n com.velamusic.flasher/.MainActivity --ez self_test true
 5. 等待手环重启（约 10–20 秒），打开播放器快应用的蓝牙引导页点击跳转，或在系统里
    通过 `native://com.xiaomi.miwear.settings/bluetooth` 进入蓝牙页配对耳机。
 
-### 6.2 恢复原厂
+### 6.2 恢复原厂（黑屏变砖急救）
 
-- **能正常开机**：用 Mi Fitness 检查/重装官方固件（官方 OTA 包有 RSA 签名，可正常
-  恢复原厂 AP）。
-- **能进 lcproto 但系统异常**：用同一刷写工具写入
-  `firmware/vela_ap_3.1.190_stock_flash.bin`，流程相同，完成后重启。
-- **无法开机且无 lcproto**：可能需要进入工厂/急救模式或售后工具；不要盲目尝试
-  其他分区/路径写入。
+bootloader 行为（`vela_bl2.bin` 逆向）：AP 镜像加载后校验 `0x800` 自检头/CRC；AP 连续
+异常重启超过 5 次时，bootloader 会把 boot_mode 置为 2 并加载 factory 镜像，factory 镜像
+会以 `N67-FAC-BT`（名称含 `FAC`）广播 BLE 并提供 lcproto 急救通道。AzkiDeck 的「系统急救」
+正是扫描 `FAC` 设备后把原厂 `vela_ap.bin` 写入 `/dev/flash_ap`（或 `/dev/flashap`、`/dev/ap`）。
+
+黑屏恢复步骤：
+
+1. **充电**：接原装充电线充电至少 30–60 分钟。黑屏时可能不显示充电图标，但硬件可能仍在充电。
+2. **尝试重启**：若手环侧面有实体按键，长按 15–30 秒；没有实体键可长按屏幕并反复插拔
+   充电线尝试触发重启。保持充电并等待，让 bootloader 的异常重启计数触发 factory 模式。
+3. **扫描 FAC 设备**：手机蓝牙保持开启，安装新版 `dist/VelaFirmwareFlasher.apk`（v1.1.0+），
+   打开 App 点「扫描手环」；重点找名称含 `FAC` 的设备（常见 `N67-FAC-BT`）。也可同时用
+   nRF Connect / 系统蓝牙扫描确认。若暂时没出现，保持充电隔几分钟重复扫描。
+4. **急救刷写**：点击 `N67-FAC-BT` 连接；App 会自动勾选「急救模式」并切换到原厂急救镜像
+   `vela_ap_3.1.190_stock.bin`。等待 `lcproto 服务就绪`，勾选风险确认，点「开始刷入」。
+   日志应显示 `急救模式：跳过 00AT^START 握手` → `探测 /dev/flash_ap ...` →
+   `路径可用` → `状态 330` → `发送结束 ... completed=true`，随后手环自动重启。
+5. **其他途径**：
+   - 能正常开机：用 Mi Fitness 检查/重装官方固件（官方 OTA 有 RSA 签名）。
+   - 能进 lcproto 但名称不是 FAC：也可手动勾选「急救模式」用原厂镜像刷写。
+   - 始终无法开机且扫描不到任何 BLE：可能已硬件级变砖，需要售后/工厂工具（EDL/测试点）
+     恢复；不要盲目尝试其他分区/路径写入。
 
 ### 6.3 风险说明
 

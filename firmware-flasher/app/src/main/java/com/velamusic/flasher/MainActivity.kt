@@ -36,9 +36,10 @@ class MainActivity : Activity() {
     companion object {
         private const val REQ_PERMISSIONS = 1001
         private const val PATCH_ASSET = "vela_ap_3.1.190_btfix_flash.bin"
-        private const val STOCK_ASSET = "vela_ap_3.1.190_stock_flash.bin"
+        private const val STOCK_ASSET = "vela_ap_3.1.190_stock.bin"
         private const val PATCH_SHA = "ac498e1b01d8c5e3d05a29041a11b0ebd9ca99d3539d88f697d23513542e8944"
-        private const val STOCK_SHA = "9029e47f06648a549107ad057c86e83e6a6dc3b4c5df4b403fad6aa00a1341bd"
+        private const val STOCK_SHA = "3e264bc267431ec71843cc7c2e4acd928b9280ea39ee1cd888636adcebabf82f"
+        private val RESCUE_PATHS = listOf("/dev/flash_ap", "/dev/flashap", "/dev/ap")
 
         private val COLOR_BG = Color.parseColor("#0F1115")
         private val COLOR_CARD = Color.parseColor("#171A21")
@@ -71,7 +72,7 @@ class MainActivity : Activity() {
     private var imageInfo: LcProto.ImageInfo? = null
     private var imageShaOk = false
     private var imageLoading = false
-    private var selectedStock = false
+    private var selectedStock = true
     private var loadGeneration = 0
     private var pendingSelfTest = false
     private var flashing = false
@@ -89,6 +90,7 @@ class MainActivity : Activity() {
     private lateinit var scanButton: Button
     private lateinit var disconnectButton: Button
     private lateinit var scanAllCheck: CheckBox
+    private lateinit var rescueCheck: CheckBox
     private lateinit var connInfoView: TextView
     private lateinit var deviceList: ListView
     private lateinit var deviceAdapter: ArrayAdapter<String>
@@ -111,8 +113,9 @@ class MainActivity : Activity() {
         override fun onReady(mtu: Int) {
             ui.post {
                 bleConnected = true
-                connInfoView.text = "已连接：lcproto 服务就绪（MTU=$mtu，写分片=${ble.currentChunkSize()} 字节）"
-                appendLog("lcproto 服务已就绪（MTU=$mtu，写分片=${ble.currentChunkSize()} 字节）")
+                val mode = if (rescueCheck.isChecked) "FAC 急救模式" else "正常模式"
+                connInfoView.text = "已连接（$mode）：lcproto 服务就绪（MTU=$mtu，写分片=${ble.currentChunkSize()} 字节）"
+                appendLog("lcproto 服务已就绪（$mode，MTU=$mtu，写分片=${ble.currentChunkSize()} 字节）")
                 updateButtons()
             }
         }
@@ -139,7 +142,7 @@ class MainActivity : Activity() {
         if (intent?.getBooleanExtra("self_test", false) == true) {
             pendingSelfTest = true
         }
-        loadImage(stock = false)
+        loadImage(stock = true)
     }
 
     override fun onDestroy() {
@@ -268,10 +271,12 @@ class MainActivity : Activity() {
 
         // 风险提示
         val warn = textView(
-            "⚠ 高风险操作，请先读完：\n" +
-                "· 仅适用于小米手环 9 Pro（n67）3.1.190；刷错固件可能变砖。\n" +
-                "· 刷写期间保持手环靠近、电量充足、不要锁屏或切后台。\n" +
-                "· 工具会先探测 /dev/flash_ap，探测失败不会写入任何字节。\n" +
+            "⚠ 高风险操作 / 变砖恢复：\n" +
+                "· 仅适用于小米手环 9 Pro（n67）3.1.190。\n" +
+                "· 修补镜像 btfix_flash 真机已报告黑屏变砖，已标记为实验性，请勿使用！\n" +
+                "· 若手环已黑屏：充电 30 分钟以上，反复扫描 BLE，寻找名称含 FAC 的设备（如 N67-FAC-BT）；\n" +
+                "  连上后勾选「急救模式」，用原厂镜像恢复。\n" +
+                "· 急救模式跳过 AT 握手，依次探测 /dev/flash_ap、/dev/flashap、/dev/ap。\n" +
                 "· 因刷机造成的数据丢失/设备损坏由操作者自行承担。",
             12.5f,
             COLOR_WARN_TEXT
@@ -290,28 +295,28 @@ class MainActivity : Activity() {
         // 1. 选择镜像
         val cardImage = newCard("1. 选择镜像")
         radioGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        radioPatch = RadioButton(this).apply {
-            id = View.generateViewId()
-            text = "修补镜像 btfix_flash（推荐：修复蓝牙页跳转）"
-            setTextColor(COLOR_TEXT)
-            textSize = 14f
-        }
         radioStock = RadioButton(this).apply {
             id = View.generateViewId()
-            text = "原厂镜像 stock_flash（恢复原厂用）"
+            text = "原厂急救镜像 stock（FAC 恢复 / 恢复原厂，推荐）"
             setTextColor(COLOR_TEXT)
             textSize = 14f
         }
-        radioGroup.addView(radioPatch)
+        radioPatch = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = "修补镜像 btfix_flash（实验性：真机已报告黑屏，勿用）"
+            setTextColor(COLOR_WARN_TEXT)
+            textSize = 14f
+        }
         radioGroup.addView(radioStock)
-        radioGroup.check(radioPatch.id)
+        radioGroup.addView(radioPatch)
+        radioGroup.check(radioStock.id)
         radioGroup.setOnCheckedChangeListener { _, checkedId ->
             if (isBusy) return@setOnCheckedChangeListener
             val stock = checkedId == radioStock.id
             if (stock != selectedStock || imageBytes == null) loadImage(stock)
         }
         addFull(cardImage, radioGroup, 0)
-        imageInfoView = textView("正在加载内置修补镜像...", 12.5f, COLOR_MUTED).apply {
+        imageInfoView = textView("正在加载内置原厂急救镜像...", 12.5f, COLOR_MUTED).apply {
             setPadding(dp(10), dp(10), dp(10), dp(10))
             background = rounded(COLOR_CARD, COLOR_BORDER)
         }
@@ -330,6 +335,13 @@ class MainActivity : Activity() {
             isChecked = true
         }
         addFull(cardConn, scanAllCheck, 8)
+        rescueCheck = CheckBox(this).apply {
+            text = "急救模式（FAC）：跳过 AT 握手，依次探测 /dev/flash_ap、/dev/flashap、/dev/ap"
+            setTextColor(COLOR_WARN_TEXT)
+            textSize = 13f
+            isChecked = false
+        }
+        addFull(cardConn, rescueCheck, 6)
         connInfoView = textView("未连接。", 13f, COLOR_MUTED).apply {
             setPadding(0, dp(8), 0, 0)
         }
@@ -426,13 +438,34 @@ class MainActivity : Activity() {
             ble.stopScan()
             ble.disconnect()
         }
+        rescueCheck.setOnCheckedChangeListener { _, checked ->
+            if (checked) {
+                if (!selectedStock) {
+                    appendLog("已启用急救模式，自动切换到原厂急救镜像")
+                    radioStock.isChecked = true
+                } else {
+                    appendLog("已启用 FAC 急救模式：跳过 AT 握手，依次探测 /dev/flash_ap、/dev/flashap、/dev/ap")
+                }
+            }
+            updateButtons()
+        }
         deviceList.setOnItemClickListener { _, _, position, _ ->
             if (isBusy) return@setOnItemClickListener
             val d = displayedDevices.getOrNull(position) ?: return@setOnItemClickListener
             scanGeneration++
             ble.stopScan()
+            val isFac = d.name.contains("FAC", ignoreCase = true)
+            if (isFac) {
+                appendLog("检测到 FAC 急救设备：${d.name.ifBlank { "(未命名)" }}（${d.address}）")
+                if (!rescueCheck.isChecked) {
+                    rescueCheck.isChecked = true
+                } else if (!selectedStock) {
+                    radioStock.isChecked = true
+                }
+            }
             bleConnected = false
-            connInfoView.text = "正在连接 ${d.name.ifBlank { d.address }} ..."
+            val prefix = if (isFac) "正在连接 FAC 急救设备" else "正在连接"
+            connInfoView.text = "$prefix ${d.name.ifBlank { d.address }} ..."
             appendLog("选择设备：${d.name.ifBlank { "(未命名)" }}（${d.address}）")
             ble.connect(d.device)
             updateButtons()
@@ -468,12 +501,15 @@ class MainActivity : Activity() {
     private fun updateButtons() {
         if (!::flashButton.isInitialized) return
         val busy = isBusy
+        val rescue = rescueCheck.isChecked
         val canFlash = bleConnected && imageBytes != null && imageShaOk &&
-            imageInfo?.ok == true && confirmCheck.isChecked && !busy && !imageLoading
+            imageInfo?.ok == true && confirmCheck.isChecked && !busy && !imageLoading &&
+            (!rescue || selectedStock)
         flashButton.isEnabled = canFlash
         scanButton.isEnabled = !busy
         disconnectButton.isEnabled = bleConnected && !busy
         scanAllCheck.isEnabled = !busy
+        rescueCheck.isEnabled = !busy && !imageLoading
         radioPatch.isEnabled = !busy && !imageLoading
         radioStock.isEnabled = !busy && !imageLoading
         confirmCheck.isEnabled = !busy && !imageLoading
@@ -525,12 +561,17 @@ class MainActivity : Activity() {
                     imageShaOk = shaOk
                     imageInfoView.setTextColor(COLOR_OK_TEXT)
                     imageInfoView.background = rounded(COLOR_OK_BG, COLOR_OK_BORDER)
+                    val magic0Label = when {
+                        info.isFlashMagic -> "flash 变体 1cec57be"
+                        info.isSourceMagic -> "源格式 ffffffff（急救/OTA 用）"
+                        else -> "未知"
+                    }
                     imageInfoView.text =
                         "✔ $assetName\n" +
                             "大小：${bytes.size} 字节（头内 size=${info.size}）\n" +
                             "0x800 magic：0x${info.magic.toString(16)}（deaddead）\n" +
                             "0x804 CRC：0x${info.storedCrc.toString(16)}，计算值 0x${info.calcCrc.toString(16)}\n" +
-                            "0x000 magic：0x${info.magic0.toString(16).padStart(8, '0')}（flash 变体 1cec57be）\n" +
+                            "0x000 magic：0x${info.magic0.toString(16).padStart(8, '0')}（$magic0Label）\n" +
                             "SHA-256：通过\n" +
                             "镜像自检通过。"
                     appendLog("已加载 $assetName：size=${bytes.size} crc=0x${info.storedCrc.toString(16)}，自检通过")
@@ -681,25 +722,51 @@ class MainActivity : Activity() {
             appendLog("请先勾选风险确认")
             return
         }
+        if (rescueCheck.isChecked && !selectedStock) {
+            appendLog("急救模式必须使用原厂急救镜像")
+            return
+        }
+        if (!selectedStock) {
+            AlertDialog.Builder(this)
+                .setTitle("警告：实验性修补镜像")
+                .setMessage("btfix_flash 在真机已报告刷后黑屏变砖。\n确认仍要刷入 $imageName 吗？")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("仍要继续") { _, _ -> confirmAndFlash(bytes) }
+                .show()
+        } else {
+            confirmAndFlash(bytes)
+        }
+    }
+
+    private fun confirmAndFlash(bytes: ByteArray) {
+        val rescue = rescueCheck.isChecked
+        val modeLine = if (rescue) {
+            "模式：FAC 急救恢复（跳过 AT 握手，依次探测 /dev/flash_ap、/dev/flashap、/dev/ap）"
+        } else {
+            "模式：正常模式（AT 握手 + 探测 /dev/flash_ap）"
+        }
         AlertDialog.Builder(this)
-            .setTitle("确认刷写 /dev/flash_ap")
+            .setTitle(if (rescue) "确认急救恢复" else "确认刷写 /dev/flash_ap")
             .setMessage(
-                "将把 $imageName（${bytes.size} 字节）写入手环并重启。\n\n" +
+                "$modeLine\n将把 $imageName（${bytes.size} 字节）写入手环并重启。\n\n" +
                     "刷写期间请保持手环靠近、不要锁屏/切后台。\n确认继续？"
             )
             .setNegativeButton("取消", null)
-            .setPositiveButton("继续刷写") { _, _ -> doFlash(bytes) }
+            .setPositiveButton("继续刷写") { _, _ -> doFlash(bytes, rescue) }
             .show()
     }
 
-    private fun doFlash(bytes: ByteArray) {
+    private fun doFlash(bytes: ByteArray, rescue: Boolean) {
         flashing = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         progressBar.progress = 0
-        statusView.text = "准备刷写..."
+        statusView.text = if (rescue) "准备急救恢复..." else "准备刷写..."
         ble.clearEvents()
         updateButtons()
-        appendLog("开始刷写：${bytes.size} 字节 -> /dev/flash_ap")
+        appendLog(
+            if (rescue) "开始急救恢复：${bytes.size} 字节，候选路径 $RESCUE_PATHS"
+            else "开始刷写：${bytes.size} 字节 -> /dev/flash_ap"
+        )
 
         executor.execute {
             try {
@@ -715,11 +782,13 @@ class MainActivity : Activity() {
                             statusView.text = "已发送 $off / $total 字节（$pct%）"
                         }
                     },
-                    log = { msg -> ui.post { appendLog(msg) } }
+                    log = { msg -> ui.post { appendLog(msg) } },
+                    sendAtHandshake = !rescue,
+                    candidatePaths = if (rescue) RESCUE_PATHS else null
                 )
                 ui.post {
                     progressBar.progress = 100
-                    statusView.text = "刷写完成，手环正在重启。请等待约 10–20 秒后重新开机，然后测试蓝牙页。"
+                    statusView.text = "刷写完成，手环正在重启。请等待约 10–20 秒后重新开机。"
                     appendLog("刷写流程结束：$res")
                     showDialog(
                         "刷写完成",
@@ -753,11 +822,17 @@ class MainActivity : Activity() {
             appendLog("自测需要先加载通过校验的镜像")
             return
         }
+        val rescue = rescueCheck.isChecked
+        val expectedCommands = if (rescue) {
+            listOf("PROBE", "OPEN", "REBOOT")
+        } else {
+            listOf("START", "PROBE", "OPEN", "REBOOT")
+        }
         selfTesting = true
         updateButtons()
-        statusView.text = "协议自测中（mock 设备）..."
+        statusView.text = if (rescue) "协议自测中（FAC 急救模式，mock 设备）..." else "协议自测中（mock 设备）..."
         progressBar.progress = 0
-        appendLog("开始协议自测（mock 设备，镜像 $imageName，${bytes.size} 字节）...")
+        appendLog("开始协议自测（${if (rescue) "FAC 急救模式" else "正常模式"}，mock 设备，镜像 $imageName，${bytes.size} 字节）...")
 
         executor.execute {
             try {
@@ -767,22 +842,26 @@ class MainActivity : Activity() {
                     image = bytes,
                     path = "/dev/flash_ap",
                     timeoutMs = 5000,
-                    log = { msg -> ui.post { appendLog("[自测] $msg") } }
+                    log = { msg -> ui.post { appendLog("[自测] $msg") } },
+                    sendAtHandshake = !rescue,
+                    candidatePaths = if (rescue) RESCUE_PATHS else null
                 )
                 val received = mock.received
                 val ok = res.ok && res.completed && res.bytesSent == bytes.size &&
-                    received != null && received.contentEquals(bytes) && mock.rebooted
+                    received != null && received.contentEquals(bytes) && mock.rebooted &&
+                    mock.commands == expectedCommands &&
+                    mock.probedPath == "/dev/flash_ap" && mock.openedPath == "/dev/flash_ap"
                 ui.post {
                     progressBar.progress = 100
                     if (ok) {
                         statusView.text =
                             "自测通过：${res.bytesSent} 字节 / ${res.chunks} 块，mock 设备逐字节一致，已发送重启命令。"
                         appendLog(
-                            "自测通过：${res.bytesSent} 字节 / ${res.chunks} 块，逐字节一致，reboot=${mock.rebooted}"
+                            "自测通过：${res.bytesSent} 字节 / ${res.chunks} 块，逐字节一致，reboot=${mock.rebooted}，commands=${mock.commands}"
                         )
                     } else {
                         statusView.text = "自测失败：结果不一致"
-                        appendLog("自测失败：$res rebooted=${mock.rebooted} receivedLen=${received?.size}")
+                        appendLog("自测失败：$res rebooted=${mock.rebooted} commands=${mock.commands} receivedLen=${received?.size}")
                     }
                 }
             } catch (e: Exception) {

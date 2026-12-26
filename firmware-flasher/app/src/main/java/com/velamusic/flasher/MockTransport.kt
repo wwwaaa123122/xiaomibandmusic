@@ -24,7 +24,17 @@ class MockTransport(private val corruptOnceAt: Int = 7) : Transport {
         private set
     var rebooted: Boolean = false
         private set
+    var probedPath: String? = null
+        private set
+    var openedPath: String? = null
+        private set
     val commands = ArrayList<String>()
+
+    companion object {
+        private const val STATE_IDLE = 0
+        private const val STATE_RECEIVING = 1
+        private val RESCUE_PATHS = listOf("/dev/flash_ap", "/dev/flashap", "/dev/ap")
+    }
 
     override fun write(data: ByteArray) {
         // 切成 97 字节小片喂入，模拟 BLE 分片并验证命令/数据流累积逻辑
@@ -57,9 +67,11 @@ class MockTransport(private val corruptOnceAt: Int = 7) : Transport {
                 events.offer(LcEvent.Text("REBOOT\r\n"))
             }
             s.startsWith("061") -> {
-                if (s.contains("/dev/flash_ap")) {
+                val p = RESCUE_PATHS.firstOrNull { s == "061$it" }
+                if (p != null) {
                     cmdBuf.reset()
                     commands.add("PROBE")
+                    probedPath = p
                     events.offer(LcEvent.Export(0x770000L))
                 }
             }
@@ -68,10 +80,11 @@ class MockTransport(private val corruptOnceAt: Int = 7) : Transport {
                 cmdBuf.reset()
                 commands.add("OPEN")
                 val path = m.groupValues[2]
-                if (path != "/dev/flash_ap") {
+                if (path !in RESCUE_PATHS) {
                     events.offer(LcEvent.Status("331"))
                     return
                 }
+                openedPath = path
                 val size = m.groupValues[3].toIntOrNull()
                 if (size == null || size <= 0) {
                     events.offer(LcEvent.Status("321"))
@@ -134,10 +147,5 @@ class MockTransport(private val corruptOnceAt: Int = 7) : Transport {
 
     override fun sleep(ms: Long) {
         Thread.sleep(ms)
-    }
-
-    companion object {
-        private const val STATE_IDLE = 0
-        private const val STATE_RECEIVING = 1
     }
 }

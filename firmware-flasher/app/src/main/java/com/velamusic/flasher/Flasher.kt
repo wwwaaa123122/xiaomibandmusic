@@ -58,7 +58,9 @@ object Flasher {
         path: String = "/dev/flash_ap",
         timeoutMs: Long = 15000,
         onProgress: (Int, Int) -> Unit = { _, _ -> },
-        log: (String) -> Unit = {}
+        log: (String) -> Unit = {},
+        sendAtHandshake: Boolean = true,
+        candidatePaths: List<String>? = null
     ): Result {
         val check = LcProto.validateImage(image)
         if (!check.ok) throw FlashException("镜像自检失败：${check.reason}")
@@ -69,25 +71,41 @@ object Flasher {
         }
         log("镜像校验通过：size=${image.size} crc=0x${check.storedCrc.toString(16)} magic0=$magicLabel")
 
-        // 1. AT 握手（设备可能不回，忽略超时）
-        transport.write(LcProto.asciiBytes("00AT^START"))
-        val hs = waitEvent(transport, 1200) { it is LcEvent.Text || it is LcEvent.Status }
-        if (hs is LcEvent.Text) log("AT 握手响应：${hs.text.trim()}")
-        transport.sleep(100)
+        // 1. AT 握手（正常模式需要；FAC 急救模式跳过，与 AzkiDeck 急救流程一致）
+        if (sendAtHandshake) {
+            transport.write(LcProto.asciiBytes("00AT^START"))
+            val hs = waitEvent(transport, 1200) { it is LcEvent.Text || it is LcEvent.Status }
+            if (hs is LcEvent.Text) log("AT 握手响应：${hs.text.trim()}")
+            transport.sleep(100)
+        } else {
+            log("急救模式：跳过 00AT^START 握手")
+        }
 
-        // 2. 探测路径
-        log("探测 $path ...")
-        val (probeOk, probeVal) = probe(transport, path)
-        if (!probeOk) {
+        // 2. 探测路径（急救模式依次尝试 /dev/flash_ap、/dev/flashap、/dev/ap）
+        val paths = candidatePaths ?: listOf(path)
+        var foundPath: String? = null
+        var lastProbeVal: Any = "timeout"
+        for (p in paths) {
+            log("探测 $p ...")
+            val (probeOk, probeVal) = probe(transport, p, 4000)
+            if (probeOk) {
+                foundPath = p
+                log("路径可用：$p，读取到大小字段：$probeVal 字节")
+                break
+            }
+            lastProbeVal = probeVal
+            log("探测 $p 失败：$probeVal")
+        }
+        if (foundPath == null) {
             throw FlashException(
-                "无法访问 $path（$probeVal）。手环可能不在急救/工厂模式，或该固件未开放 lcproto 服务。"
+                "无法访问任何候选路径（$lastProbeVal）。手环可能不在急救/工厂模式，或该固件未开放 lcproto 服务。"
             )
         }
-        log("路径可用，读取到大小字段：$probeVal 字节")
+        val targetPath = foundPath
 
         // 3. 打开文件写入
         val size = image.size
-        val cmd = "33${LcProto.CHUNK_TOKEN},$path,$size"
+        val cmd = "33${LcProto.CHUNK_TOKEN},$targetPath,$size"
         log("发送写入请求：$cmd")
         transport.write(LcProto.asciiBytes(cmd))
         val ready = waitEvent(transport, 5000) {
@@ -95,7 +113,7 @@ object Flasher {
         } ?: throw FlashException("设备未响应写入请求（等待 330 超时）")
         val readyCode = (ready as LcEvent.Status).code
         if (readyCode == "331" || readyCode == "340") {
-            throw FlashException("设备拒绝打开 $path（状态 $readyCode）")
+            throw FlashException("设备拒绝打开 $targetPath（状态 $readyCode）")
         }
         log("设备已打开文件（状态 $readyCode），开始发送 $size 字节...")
 

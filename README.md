@@ -61,9 +61,9 @@ testdata/                  测试音频
 
 > **注意（n67 3.1.190 实测逆向）**：固件里的原生蓝牙耳机页（settings app 隐藏页 `bluetooth`，page id `0x00160002`）没有设置菜单入口，且固件 `native://` / `jumpApp` 只打开 app 默认页，纯 RPK 无法拉起该页；详见 `docs/INTERCONNECT_AND_DIAG.md` 第 5 节。
 >
-> **原生固件修补方案**：`firmware/vela_ap_3.1.190_btfix_flash.bin` 已修复该跳转缺陷，可通过 lcproto 写入 `/dev/flash_ap`；刷写工具与恢复镜像见 `docs/NATIVE_FIRMWARE_PATCH.md`。刷机有风险，请先阅读文档并用 `--dry-run` 探测。
+> **原生固件修补方案（重要更新）**：真机反馈 `firmware/vela_ap_3.1.190_btfix_flash.bin` 刷入后手环黑屏无反应，**请勿再刷修补镜像**。若已黑屏，请安装新版 `dist/VelaFirmwareFlasher.apk`（v1.1.0+，默认原厂急救镜像 + FAC 急救模式）：充电 30 分钟以上并反复扫描 BLE，寻找名称含 `FAC` 的设备（如 `N67-FAC-BT`），连接后使用急救模式写入原厂镜像恢复。详见 `docs/NATIVE_FIRMWARE_PATCH.md` 第 6.2 节。
 >
-> **Android App**：安装 `dist/VelaFirmwareFlasher.apk`（应用名「Vela 固件刷写」，包名 `com.velamusic.flasher`），内置修补镜像与原厂恢复镜像，支持 BLE 扫描/连接、进度/日志和 mock 协议自测；源码见 `firmware-flasher/`。
+> **Android App**：`dist/VelaFirmwareFlasher.apk`（应用名「Vela 固件刷写」，包名 `com.velamusic.flasher`，v1.1.0），内置原厂急救镜像与实验性修补镜像，支持 BLE 扫描/连接、FAC 急救模式、进度/日志和 mock 协议自测；源码见 `firmware-flasher/`。
 >
 > 在线 Web Bluetooth 刷写页（HTTPS，Android Chrome / 桌面 Chrome / Edge 可直接打开）：
 > <https://wwwaaa123122.github.io/xiaomibandmusic/tools/flash_ap.html>
