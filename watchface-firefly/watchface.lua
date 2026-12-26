@@ -23,10 +23,10 @@ end
 
 local BOLD = { "MiSans-Demibold", "MiSans-Semibold", "MiSans-Medium", "MiSans-Regular" }
 local MED = { "MiSans-Medium", "MiSans-Regular", "MiSans-Demibold" }
-local f_time = make_font(BOLD, 40)
-local f_sec = make_font(BOLD, 20)
-local f_date = make_font(MED, 14)
-local f_val = make_font(BOLD, 22)
+local f_time = make_font(BOLD, 34)
+local f_sec = make_font(BOLD, 16)
+local f_date = make_font(BOLD, 13)
+local f_val = make_font(BOLD, 17)
 
 local function passthrough(obj)
   obj:clear_flag(lvgl.FLAG.CLICKABLE)
@@ -60,8 +60,8 @@ end
 
 local date_opts = {
   text = "----.--.-- ---",
-  text_color = 0xBFE9F5,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 310), y_ofs = 35 },
+  text_color = 0xD6F4FF,
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 304), y_ofs = 24 },
 }
 if f_date then date_opts.text_font = f_date end
 local date_lbl = make_label(date_opts)
@@ -69,7 +69,7 @@ local date_lbl = make_label(date_opts)
 local time_opts = {
   text = "00:00",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 142, y_ofs = 62 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 276), y_ofs = 38 },
 }
 if f_time then time_opts.text_font = f_time end
 local time_lbl = make_label(time_opts)
@@ -77,26 +77,23 @@ local time_lbl = make_label(time_opts)
 local sec_opts = {
   text = ":00",
   text_color = 0xFFD36B,
-  width = 48,
-  height = 30,
-  text_align = 2,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 262, y_ofs = 92 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 304), y_ofs = 57 },
 }
 if f_sec then sec_opts.text_font = f_sec end
 local sec_lbl = make_label(sec_opts)
 
 local cal_opts = {
   text = "--",
-  text_color = 0xFFE6B0,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 278), y_ofs = 360 },
+  text_color = 0xFFE8B8,
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 385 },
 }
 if f_val then cal_opts.text_font = f_val end
 local cal_lbl = make_label(cal_opts)
 
 local steps_opts = {
   text = "--",
-  text_color = 0xDDF9FF,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 278), y_ofs = 404 },
+  text_color = 0xE0FAFF,
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 282), y_ofs = 415 },
 }
 if f_val then steps_opts.text_font = f_val end
 local steps_lbl = make_label(steps_opts)

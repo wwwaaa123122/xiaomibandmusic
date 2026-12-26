@@ -8,10 +8,11 @@ from pathlib import Path
 
 MAGIC = 0x1234A55A
 EXPECTED_TAPS = [
-    ("tap_sport", "0100f31000000000", 14, 22, 104, 96),
-    ("tap_alarm", "0100831200000000", 138, 32, 120, 98),
-    ("tap_timer", "0100631200000000", 258, 66, 54, 68),
-    ("tap_settings", "0100631100000000", 14, 376, 104, 84),
+    ("tap_sport", "0100f31000000000", 0, 0, 140, 140),
+    ("tap_alarm_date", "0100831200000000", 140, 0, 164, 42),
+    ("tap_alarm_time", "0100831200000000", 140, 42, 136, 98),
+    ("tap_timer", "0100631200000000", 276, 42, 60, 98),
+    ("tap_settings", "0100631100000000", 0, 340, 140, 140),
 ]
 
 
@@ -66,7 +67,7 @@ def main(path: Path) -> None:
     secs = [struct.unpack_from("<II", d, face0 + 8 + s * 8) for s in range(10)]
     # Sec[0]
     cnt0, off0 = secs[0]
-    assert cnt0 == 5
+    assert cnt0 == len(EXPECTED_TAPS) + 1
     rows0 = []
     for i in range(cnt0):
         eid, res, po, ps = struct.unpack_from("<4I", d, off0 + i * 16)
