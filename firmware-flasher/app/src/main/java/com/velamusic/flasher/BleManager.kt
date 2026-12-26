@@ -60,9 +60,9 @@ class BleManager(private val context: Context, private val listener: Listener) {
     private val scanTimeout = Runnable { stopScan() }
     private val mtuFallback = Runnable {
         val g = gatt
-        if (g != null && connected && !servicesRequested) {
+        if (g != null && connected && !servicesRequested && !discoverScheduled) {
             listener.onBleLog("未收到 MTU 回调，直接发现服务")
-            discoverServices(g)
+            scheduleDiscovery(g, 0)
         }
     }
 
@@ -71,6 +71,10 @@ class BleManager(private val context: Context, private val listener: Listener) {
     private val eventQueue = LinkedBlockingQueue<LcEvent>()
     private var pendingWrite: PendingWrite? = null
     private var servicesRequested = false
+    private var discoverScheduled = false
+    private var cacheRefreshed = false
+    private var cccdAttempt = 0
+    private var useIndicationValue = false
     @Volatile
     private var connected = false
     @Volatile
@@ -196,6 +200,10 @@ class BleManager(private val context: Context, private val listener: Listener) {
         disconnectInternal(false)
         eventQueue.clear()
         servicesRequested = false
+        discoverScheduled = false
+        cacheRefreshed = false
+        cccdAttempt = 0
+        useIndicationValue = false
         mtu = 23
         writeChunkSize = 20
         ready = false
@@ -235,6 +243,8 @@ class BleManager(private val context: Context, private val listener: Listener) {
         gatt = null
         characteristic = null
         servicesRequested = false
+        discoverScheduled = false
+        cacheRefreshed = false
         if (g != null) {
             try {
                 g.disconnect()
@@ -251,6 +261,34 @@ class BleManager(private val context: Context, private val listener: Listener) {
         }
     }
 
+    @SuppressLint("PrivateApi")
+    private fun refreshGattCache(g: BluetoothGatt) {
+        try {
+            val m = try {
+                g.javaClass.getMethod("refresh")
+            } catch (_: NoSuchMethodException) {
+                g.javaClass.getDeclaredMethod("refresh").apply { isAccessible = true }
+            }
+            val result = m.invoke(g)
+            listener.onBleLog("已调用 BluetoothGatt.refresh()：$result")
+        } catch (e: Throwable) {
+            listener.onBleLog("无法调用 BluetoothGatt.refresh()（${e.javaClass.simpleName}）")
+        }
+    }
+
+    private fun scheduleDiscovery(g: BluetoothGatt, delayMs: Long) {
+        if (discoverScheduled) return
+        discoverScheduled = true
+        if (!cacheRefreshed) {
+            cacheRefreshed = true
+            refreshGattCache(g)
+        }
+        mainHandler.postDelayed({
+            discoverScheduled = false
+            if (gatt === g && connected && !servicesRequested) discoverServices(g)
+        }, delayMs)
+    }
+
     private fun discoverServices(g: BluetoothGatt) {
         if (servicesRequested) return
         servicesRequested = true
@@ -260,10 +298,50 @@ class BleManager(private val context: Context, private val listener: Listener) {
             false
         }
         if (!ok) {
+            servicesRequested = false
             val msg = "启动服务发现失败"
             eventQueue.offer(LcEvent.Error(msg))
             listener.onBleLog(msg)
         }
+    }
+
+    private fun handleCccdFailure(g: BluetoothGatt, reason: String) {
+        if (cccdAttempt == 0) {
+            cccdAttempt = 1
+            listener.onBleLog("$reason；刷新 GATT 缓存并重新发现服务（重试 1/2）")
+            servicesRequested = false
+            discoverScheduled = false
+            cacheRefreshed = false
+            mainHandler.removeCallbacks(mtuFallback)
+            scheduleDiscovery(g, 250)
+            return
+        }
+        if (cccdAttempt == 1) {
+            cccdAttempt = 2
+            useIndicationValue = true
+            listener.onBleLog("$reason；改用 indication 值并重新发现服务（重试 2/2）")
+            servicesRequested = false
+            discoverScheduled = false
+            cacheRefreshed = false
+            mainHandler.removeCallbacks(mtuFallback)
+            scheduleDiscovery(g, 250)
+            return
+        }
+        ready = false
+        connected = false
+        val hint = "$reason。请关闭再打开手机蓝牙，或重启手机后重试；" +
+            "也可以换一台没连过该手环的手机再试。"
+        eventQueue.offer(LcEvent.Error(hint))
+        listener.onBleLog(hint)
+        try {
+            g.close()
+        } catch (_: Exception) {
+        }
+        if (gatt === g) {
+            gatt = null
+            characteristic = null
+        }
+        listener.onDisconnected("lcproto 通知启用失败（$reason）")
     }
 
     private fun handleNotification(value: ByteArray) {
@@ -285,7 +363,7 @@ class BleManager(private val context: Context, private val listener: Listener) {
                 if (!ok) {
                     mtu = 23
                     writeChunkSize = 20
-                    discoverServices(g)
+                    scheduleDiscovery(g, 100)
                 } else {
                     mainHandler.removeCallbacks(mtuFallback)
                     mainHandler.postDelayed(mtuFallback, 1500)
@@ -299,6 +377,8 @@ class BleManager(private val context: Context, private val listener: Listener) {
                 mainHandler.removeCallbacks(mtuFallback)
                 ready = false
                 connected = false
+                servicesRequested = false
+                discoverScheduled = false
                 val p = pendingWrite
                 pendingWrite = null
                 if (p != null) {
@@ -325,7 +405,7 @@ class BleManager(private val context: Context, private val listener: Listener) {
             writeChunkSize = (newMtu - 3).coerceIn(20, 490)
             listener.onChunkSizeChanged(writeChunkSize)
             listener.onBleLog("MTU=$newMtu，BLE 写分片=$writeChunkSize 字节")
-            discoverServices(g)
+            scheduleDiscovery(g, 150)
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
@@ -338,10 +418,12 @@ class BleManager(private val context: Context, private val listener: Listener) {
                 return
             }
             var ch: BluetoothGattCharacteristic? = null
+            var foundService: android.bluetooth.BluetoothGattService? = null
             for (service in g.services) {
                 val c = service.getCharacteristic(LcProto.CHAR_UUID)
                 if (c != null) {
                     ch = c
+                    foundService = service
                     break
                 }
             }
@@ -352,15 +434,17 @@ class BleManager(private val context: Context, private val listener: Listener) {
                 return
             }
             characteristic = ch
+            listener.onBleLog(
+                "发现 lcproto：service=${foundService?.uuid} char=${ch.uuid} " +
+                    "properties=0x${ch.properties.toString(16)} permissions=0x${ch.permissions.toString(16)}"
+            )
             val enabled = try {
                 g.setCharacteristicNotification(ch, true)
             } catch (e: Exception) {
                 false
             }
             if (!enabled) {
-                val msg = "启用通知失败（setCharacteristicNotification=false）"
-                eventQueue.offer(LcEvent.Error(msg))
-                listener.onBleLog(msg)
+                handleCccdFailure(g, "setCharacteristicNotification=false")
                 return
             }
             val desc = ch.getDescriptor(LcProto.CCCD_UUID)
@@ -370,12 +454,21 @@ class BleManager(private val context: Context, private val listener: Listener) {
                 listener.onBleLog(msg)
                 return
             }
+            listener.onBleLog(
+                "CCCD：${desc.uuid} permissions=0x${desc.permissions.toString(16)} " +
+                    "尝试=${cccdAttempt + 1} 值=${if (useIndicationValue) "indication" else "notification"}"
+            )
+            val value = if (useIndicationValue) {
+                BluetoothGattDescriptor.ENABLE_INDICATION_VALUE
+            } else {
+                BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+            }
             val started = try {
                 if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeDescriptor(desc, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == 0
+                    g.writeDescriptor(desc, value) == 0
                 } else {
                     @Suppress("DEPRECATION")
-                    desc.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                    desc.value = value
                     @Suppress("DEPRECATION")
                     g.writeDescriptor(desc)
                 }
@@ -383,9 +476,7 @@ class BleManager(private val context: Context, private val listener: Listener) {
                 false
             }
             if (!started) {
-                val msg = "写入 CCCD 开启通知被拒绝"
-                eventQueue.offer(LcEvent.Error(msg))
-                listener.onBleLog(msg)
+                handleCccdFailure(g, "写入 CCCD 被拒绝")
             }
         }
 
@@ -393,12 +484,14 @@ class BleManager(private val context: Context, private val listener: Listener) {
             if (g !== gatt) return
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 ready = true
+                listener.onBleLog(
+                    "lcproto 通知已启用（尝试=${cccdAttempt + 1}，" +
+                        "值=${if (useIndicationValue) "indication" else "notification"}）"
+                )
                 listener.onReady(mtu)
             } else {
                 ready = false
-                val msg = "启用 lcproto 通知失败（status=$status）"
-                eventQueue.offer(LcEvent.Error(msg))
-                listener.onBleLog(msg)
+                handleCccdFailure(g, "启用 lcproto 通知失败（status=$status）")
             }
         }
 

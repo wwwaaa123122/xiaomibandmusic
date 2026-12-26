@@ -346,6 +346,14 @@ bootloader 行为（`vela_bl2.bin` 逆向）：AP 镜像加载后校验 `0x800` 
    `vela_ap_3.1.190_stock.bin`。等待 `lcproto 服务就绪`，勾选风险确认，点「开始刷入」。
    日志应显示 `急救模式：跳过 00AT^START 握手` → `探测 /dev/flash_ap ...` →
    `路径可用` → `状态 330` → `发送结束 ... completed=true`，随后手环自动重启。
+   - **若提示 `启用 lcproto 通知失败（status=1）`**：正常 AP 模式与 factory 模式的 GATT
+     句柄不同（AP 中 lcproto 服务/特征/CCCD 句柄为 `0x1a/0x1b/0x1c`，factory 中为
+     `0x01/0x02/0x03` 附近）；Android 若缓存了旧 GATT 表，写 CCCD 会返回 Invalid Handle
+     (status=1)。App v1.2.0 会自动调用 `BluetoothGatt.refresh()` 并重试
+     notification/indication；如仍失败，请关闭再打开手机蓝牙、重启手机，或换一台
+     没连过该手环的 Android 手机安装 APK 重试。
+   - 屏幕显示「系统异常 / 请尝试恢复出厂 / Reset」说明当前运行的是 factory 安全模式镜像，
+     正是急救模式；点 Reset 只会重启回该界面，应通过 BLE 急救刷入原厂 AP。
 5. **其他途径**：
    - 能正常开机：用 Mi Fitness 检查/重装官方固件（官方 OTA 有 RSA 签名）。
    - 能进 lcproto 但名称不是 FAC：也可手动勾选「急救模式」用原厂镜像刷写。

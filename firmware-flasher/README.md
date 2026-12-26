@@ -62,6 +62,13 @@
    `状态 330` → `发送结束 ... completed=true`，随后手环自动重启。
 6. 若扫描不到 `FAC` 设备，保持充电并隔几分钟重复扫描；仍无反应则可能已硬件级变砖，
    需要售后/工厂工具恢复。
+7. **若连接后提示 `启用 lcproto 通知失败（status=1）`**：
+   - 常见原因是 Android 缓存了正常模式下的 GATT 服务/句柄，切到 FAC 模式后 CCCD 句柄变化，
+     写 CCCD 被设备拒绝（Invalid Handle）。
+   - v1.2.0 会自动尝试 `BluetoothGatt.refresh()` 清缓存并重试 notification/indication。
+   - 如果仍失败：关闭再打开手机蓝牙，或重启手机（必要时在系统蓝牙里“忘记”手环）；
+     最稳妥的是换一台**没连过该手环**的 Android 手机安装 APK 重试。
+   - 日志里会打印 service UUID、characteristic properties、CCCD permissions/尝试次数，便于排查。
 
 ## 使用步骤（正常可开机设备）
 
