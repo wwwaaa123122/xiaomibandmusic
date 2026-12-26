@@ -34,7 +34,7 @@
       </div>
     </div>
 
-    <text class="note">手环 9 Pro 的第三方快应用没有蓝牙扫描接口；配对由系统原生耳机页面完成，音频通过 system.audio 输出到已连接耳机。</text>
+    <text class="note">9 Pro 3.1.190 把蓝牙耳机页藏在设置 app 的隐藏页（0x00160002），设置菜单无入口，native:// 跳转也只会打开应用首页。若按钮只进入设置首页，说明需要原生/Lua 方案才能配对耳机。</text>
   </div>
 </template>
 
@@ -77,50 +77,56 @@ export default {
     }
   },
 
-  jumpNative(uri) {
-    // @jumpApp is an undocumented vendor feature.  It may be missing or the
-    // target URI may not be registered on every firmware build, so every
-    // probe is isolated and failures fall back to the manual instructions.
+  jumpAppModule() {
+    // n67 固件内置了旧版 native 模块 jumpApp（@app-module/jumpApp）。
+    // 必须用 $app_require$ 静态加载：动态 require(moduleName) 会被打包成
+    // webpack 的本地上下文 require，根本不会调用到系统模块。
     try {
-      const moduleName = "@jumpApp";
-      const jumpApp = require(moduleName);
-      const fn = jumpApp && (jumpApp.jumpApp || jumpApp.default);
-      if (typeof fn === "function") {
-        fn(uri, JSON.stringify({ source: "com.velamusic.band9pro" }));
-        return true;
-      }
+      const mod = $app_require$("@app-module/jumpApp");
+      const fn = mod && (mod.jumpApp || mod.default);
+      if (typeof fn === "function") return fn;
+      console.log("[VelaMusic] jumpApp module has no function: " + (mod ? Object.keys(mod) : "null"));
     } catch (e) {
       console.log("[VelaMusic] jumpApp unavailable: " + e);
     }
-    return false;
+    return null;
   },
 
-  probe(uris) {
-    for (let i = 0; i < uris.length; i++) {
-      if (this.jumpNative(uris[i])) return uris[i];
+  jumpNative(uri, param) {
+    const payload = param || JSON.stringify({ source: "com.velamusic.band9pro" });
+    // 先走 @system.router（旧版 JS router 对 native:// 的处理可能和新版不同）
+    try {
+      const res = router.push({ uri: uri });
+      console.log("[VelaMusic] router.push " + uri + " -> " + res);
+      return "router";
+    } catch (e) {
+      console.log("[VelaMusic] router.push failed: " + e);
+    }
+    // 再走固件原生 jumpApp（navigate_app）
+    const fn = this.jumpAppModule();
+    if (fn) {
+      try {
+        fn(uri, payload);
+        return "jumpApp";
+      } catch (e2) {
+        console.log("[VelaMusic] jumpApp call failed: " + e2);
+      }
     }
     return "";
   },
 
   tryHeadphone() {
-    // Native firmware resource-page keys found in n67 3.1.190: the headphone
-    // settings page is built from "my_headphone.settings" / "nby_headphone.settings".
-    const hit = this.probe([
-      "native://my_headphone.settings",
-      "native://nby_headphone.settings",
-      "native://settings/headphone",
-      "native://headphone"
-    ]);
-    this.toast(hit ? "已请求系统耳机页面" : "此固件不支持跳转，请手动进入设置");
+    // n67 3.1.190 隐藏页：com.xiaomi.miwear.settings 的 bluetooth 页
+    // (app id 0x16, page index 0x02, page id 0x00160002)。
+    // 注意：固件 navigate_app 解析 package/page 后只把高 16 位 app id 传给
+    // navigator，因此这里实际可能只打开“设置”首页，而不是蓝牙页。
+    const hit = this.jumpNative("native://com.xiaomi.miwear.settings/bluetooth");
+    this.toast(hit ? "已请求系统设置（固件限制可能只到首页）" : "此固件不支持跳转，请手动进入设置");
   },
 
   tryBluetooth() {
-    const hit = this.probe([
-      "native://bt.settings",
-      "native://settings/bluetooth",
-      "native://bluetooth"
-    ]);
-    this.toast(hit ? "已请求系统蓝牙页面" : "此固件不支持跳转，请手动进入设置");
+    const hit = this.jumpNative("native://com.xiaomi.miwear.share_device");
+    this.toast(hit ? "已请求多端联动页面" : "此固件不支持跳转");
   },
 
   testPlay() {

@@ -104,3 +104,60 @@
 3. `attach` 回调里同步调用 `handshake()`（内部 `Future.get()` 阻塞），会冻结主线程；
    已改到后台线程并重试 5 次。`startImport()` 在未连接/未握手时用 Toast + 日志明确提示，
    「开始导入」按钮只要选了歌就可点。
+
+---
+
+## 5. 隐藏蓝牙耳机页逆向（n67 3.1.190，2026-12-26）
+
+用户反馈「完全拉不起来蓝牙连接界面」后，对 `n67_vela_ap_3.1.190_full.bin` 做了进一步逆向，结论如下。
+
+### 5.1 原生蓝牙耳机页确实存在，但被隐藏
+
+- 所属原生 app：`com.xiaomi.miwear.settings`（app id `0x0016`，settings 主页面 id `0x00160000`）。
+- 蓝牙页 descriptor：文件 `0x75F610`，页面名 `bluetooth`，page id **`0x00160002`**。
+- 页面回调：
+  - `+0x30` `0x0C2BFAA8`：事件/刷新处理；
+  - `+0x48` `0x0C2C6848`：on_create（分配我的耳机/附近耳机列表、注册 `0x00160005` 事件、建立 UI 控件）；
+  - `+0x60` `0x0C2C69D4`、`+0x64` `0x0C2BF9B4`。
+- 页面构建 `0x0C4B95DC` 使用 i18n key：`bt.settings`（标题）、`my_headphone.settings`（我的耳机）、`nby_headphone.settings`（附近耳机）、`searching.common`。
+- 配对/连接链：列表点击 → `0x0C2C397C` / `0x0C2C3A00` → `0x0C2C3864`（写 BD_ADDR、置忙、发布 `0x00160005` 刷新）→ 蓝牙栈 `bts_gap/btm_gap`。
+- **但设置主菜单（RAM `0x200A4CC8`，文件 `0x75F794`，14 项）没有蓝牙项**：dial/notify/sound/display/disturb/gesture/motion/hr_boardcast/downkey/applayout/wrist/battery/system/about。
+- 全固件也没有任何 `navigate_to_page` 调用指向 `0x00160002`；唯一出现是 `0x0C2BFCC8` 里在返回设置首页后 `finish_page(0x00160002)`（关闭该页）。因此 **n67 3.1.190 的正常系统 UI 无法进入该页**（很可能是与 Watch S3 等机型共用设置 app 代码时残留的隐藏页）。
+
+### 5.2 为什么 `native://` / `jumpApp` 也拉不起来
+
+- 旧版快应用 JS router 和固件 `jumpApp` 原生模块最终都会走 `navigate_app`（`0x0C44A850`）。
+- `jumpApp.jumpApp(uri, param)` 实现 `0x0C3CECBC`：校验 `native://` 前缀，把后缀写入 `0x200D575C`、param 写入 `0x200D585C`，触发异步回调 `0x0C2BE63C` 构造 action 并调用 `navigate_app`。
+- `navigate_app` 对 URI 调用 `0x0C446AFC` → 路由解析器 `0x0C44DFB8`：
+  - 按 `/` 分出 package 与 page 名，`?` 后为 query；
+  - 用 package 在 app hashmap 查 app；
+  - 用 page 名在 app 的 page hashmap 查 page descriptor；
+  - 取 `[page_desc+0x14]` 作为 32 位 page id（高 16 位 app id，低 16 位 page 序号）。
+- 关键缺陷：`navigate_app` 随后只执行 `ldrh r0,[r7,#0xa]`，取走 **高 16 位 app id**，调用 navigator 方法 `0x0C449BC4`；该方法按 app id 查页面栈，查不到就通过 method `+0x4c`（`0x0C4467FA`）取该 app 的 **默认页**，再 `goto_page_no_check_stacktop`。
+- 结果：`native://com.xiaomi.miwear.settings/bluetooth` 虽然能解析到 `bluetooth` 页 descriptor，最终却只打开 `com.xiaomi.miwear.settings` 的默认页 `main`。模拟器实测同样只进入「设置」首页。
+- 结论：**n67 3.1.190 上纯 RPK 无法通过 native:// / jumpApp 打开隐藏蓝牙页**。
+
+### 5.3 顺带修复：旧 RPK 的 jumpApp 根本没被调用
+
+旧 `watch/band-player/src/pages/bt/bt.ux` 写的是：
+
+```js
+const moduleName = "@jumpApp";
+const jumpApp = require(moduleName);
+```
+
+打包器把动态 `require(moduleName)` 编译成 webpack 的本地上下文 `__webpack_require__("./src/pages/bt sync recursive")`，不会走 `$app_require$`，所以旧按钮必然失败（日志 `jumpApp unavailable`）。
+
+已改为：
+
+```js
+const mod = $app_require$("@app-module/jumpApp");
+const fn = mod && (mod.jumpApp || mod.default);
+```
+
+并在 `manifest.json` 的 `features` 中声明 `{ "name": "jumpApp" }`（n67 固件 `@aiot/feature` 表里有 `jumpApp` 模块）。同时 `bt.ux` 优先尝试 `router.push({ uri: "native://..." })`，再回退 `jumpApp`。`band9pro` RPK 与打包器模板已重新构建。
+
+### 5.4 下一步可行路线
+
+1. **原生/特权路线**：用 Lua 表盘（需 EasyFace 编译 `.face` 并通过 Gadgetbridge / 表盘自定义工具安装）执行 `os.execute("bttool ...")` 直接做经典蓝牙扫描/配对/连接，再用 RPK 的 `@system.audio` 播放；或按 Azki 的方式做原生固件载荷/修补（AzkiDeck APK 内含 `n67_vela_ap` rescue 镜像与 `/dev/flash_ap` 相关代码，说明其播放器是原生固件级方案，不是纯 RPK）。
+2. 若只使用 RPK：只能完成本地曲库/播放/AVRCP 控制，蓝牙耳机配对必须在系统侧已有入口或已完成配对。

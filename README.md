@@ -51,7 +51,7 @@ testdata/                  测试音频
    - 详细协议与限制见 `interconnect/docs/`。
 5. 手环系统设置里配对蓝牙耳机后，打开播放器播放；耳机按键通过 AVRCP 转发给应用。
 
-> 第三方快应用没有经典蓝牙扫描/配对 API；配对必须由手环系统原生耳机页或「多端联动 → 连接设备」完成（见 `docs/INTERCONNECT_AND_DIAG.md`）。
+> **注意（n67 3.1.190 实测逆向）**：固件里的原生蓝牙耳机页（settings app 隐藏页 `bluetooth`，page id `0x00160002`）没有设置菜单入口，且固件 `native://` / `jumpApp` 只打开 app 默认页，纯 RPK 无法拉起该页；详见 `docs/INTERCONNECT_AND_DIAG.md` 第 5 节。
 
 ## 构建
 
@@ -89,4 +89,5 @@ CI（`.github/workflows/build.yml`）会自动构建以上全部 RPK 与 APK 并
 
 - 固件里「多端联动 → 连接设备」是系统原生 `share_dev`/`interconnect` 页面：设备类型包含 phone / tv / sound（音箱）/ headset（耳机），搜索由手环自己发起（`share_device_start_searching` → 事件 `0x00310001`），说明手环端确实能自行搜索音频设备；但它是原生应用，第三方快应用没有调用入口（固件内无 `system.bluetooth.*` feature 字符串）。
 - 固件蓝牙栈分层：`bts_gap → btm_gap → gap_interface vtable → bluelet → BES1503`，协议含 AVDTP/AVRCP/AVCTP/HFP。
-- 逆向报告见 `docs/REVERSE_ENGINEERING_REPORT.md`（4.3 节为固件蓝牙连接实现）。
+- **隐藏蓝牙页**：settings app 的 `bluetooth` 页（page id `0x00160002`）存在完整 UI 与配对逻辑，但设置菜单 14 项里没有入口，native 代码也没有打开它的调用；`jumpApp`/`native://` 解析到子页后只把高 16 位 app id 传给 navigator，最终只打开 app 默认页（`main`）。旧 RPK 的 `require("@jumpApp")` 被 webpack 编译成本地 require，现已改为 `$app_require$("@app-module/jumpApp")` 并在 manifest 声明 `jumpApp`。
+- 逆向报告见 `docs/REVERSE_ENGINEERING_REPORT.md`（4.3 节为固件蓝牙连接实现），补充逆向见 `docs/INTERCONNECT_AND_DIAG.md` 第 5 节。
