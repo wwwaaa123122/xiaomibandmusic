@@ -8,7 +8,7 @@ from pathlib import Path
 
 MAGIC = 0x1234A55A
 EXPECTED_ID = "990000002"
-EXPECTED_TITLE = "白猫"
+EXPECTED_TITLE = "白子"
 EXPECTED_STYLES = [("黑袜", 0), ("黑袜", 1), ("白袜", 0), ("白袜", 1)]
 EXPECTED_TAPS = [
     ("tap_sport", "0100f31000000000", 2, 2, 118, 70),

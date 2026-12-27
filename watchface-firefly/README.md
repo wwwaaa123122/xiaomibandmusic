@@ -111,7 +111,7 @@ python3 watchface-firefly/verify_face.py dist/vela_firefly.bin
 python3 watchface-firefly/build_face.py --emu-dir /tmp/firefly_emu
 ```
 
-输出：`dist/vela_firefly.bin`，表盘 ID `990000001`（9 位，社区自定义表盘 ID，与白猫 `990000002` 不冲突），标题 `流萤`。
+输出：`dist/vela_firefly.bin`，表盘 ID `990000001`（9 位，社区自定义表盘 ID，与白子 `990000002` 不冲突），标题 `流萤`。
 
 ## 真机安装
 
@@ -120,7 +120,7 @@ python3 watchface-firefly/build_face.py --emu-dir /tmp/firefly_emu
 3. 安装后在表盘列表选择「流萤」。
 4. 息屏显示：在手表系统设置中开启息屏显示/AOD；表盘二进制已包含主屏 + AOD 两个 face（`faceCount=2`、`feature=0x06`）。
 5. 点击时间或下方日期→闹钟，点击金色秒→计时器，左上圆形按钮→运动，左下圆形按钮→设置；右下卡路里/步数→原生打开「活力指标」应用。
-6. 若之前装过旧 ID（`120917399902`）的版本，可在表盘列表删除旧条目；新版本使用独立 ID，不再与白猫互相覆盖。
+6. 若之前装过旧 ID（`120917399902`）的版本，可在表盘列表删除旧条目；新版本使用独立 ID，不再与白子互相覆盖。
 
 > 这是普通表盘文件，不修改固件、不写 `/dev/flash_ap`；不要和之前的固件修补混淆。
 
@@ -144,7 +144,7 @@ python3 watchface-firefly/build_face.py --emu-dir /tmp/firefly_emu
 
 环境：Vela 模拟器（Vela 5.0 miwear watch 镜像，466×466 圆屏；n67 设计 336×480 位于左上角）。
 
-- **独立 ID 共存**：流萤 `990000001` 与白猫 `990000002` 同时放在模拟器 `market/` 与 `watchface_list` 中，分别设为当前表盘均可正常加载
+- **独立 ID 共存**：流萤 `990000001` 与白子 `990000002` 同时放在模拟器 `market/` 与 `watchface_list` 中，分别设为当前表盘均可正常加载
   （日志 `create watchface(990000001)` / `create watchface(990000002)`），目录互不覆盖。
 - **亮屏渐显**：`persist.screen.aod_mode=2` 进入 AOD（截图 `screenshots/emulator_aod.png`，调色板已压暗）；
   发送电源键 `AOD-->ON` 后抓帧，亮度均值 `AOD 2.5 → 首帧 121.9 → 渐亮 134.3 → 全亮 152.8`（见 `screenshots/wake_fade_sequence.png`），
@@ -163,6 +163,6 @@ python3 watchface-firefly/build_face.py --emu-dir /tmp/firefly_emu
 
 - 表盘：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_firefly.bin>
 - 预览：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_firefly_preview.png>
-- 表盘 ID：`990000001`（9 位独立 ID，避免与白猫互相覆盖）
+- 表盘 ID：`990000001`（9 位独立 ID，避免与白子互相覆盖）
 - 大小：488,661 字节
 - SHA-256：`bc66b7d438f62bc2e3ec906a662da09f5a275e844a4378fb7fdf9cb2470fcb12`

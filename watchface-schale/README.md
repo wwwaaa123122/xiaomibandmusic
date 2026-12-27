@@ -1,9 +1,9 @@
-# 白猫 SCHALE 多风格表盘（n67 / 手环 9 Pro 3.1.190）
+# 白子 SCHALE 多风格表盘（n67 / 手环 9 Pro 3.1.190）
 
 为小米手环 9 Pro（n67，336×480，固件 3.1.190）自制的 Lua 表盘：同一表盘内置 **黑袜 / 白袜** 两个可切换样式，
-背景使用用户提供的两张 S.C.H.A.L.E. 白猫少女插画。
+背景使用用户提供的两张 S.C.H.A.L.E. 白子少女插画。
 
-产物：`../dist/vela_schale.bin`（733,317 字节，普通表盘资源，**不是固件**），表盘 ID `990000002`，标题「白猫」。
+产物：`../dist/vela_schale.bin`（733,317 字节，普通表盘资源，**不是固件**），表盘 ID `990000002`，标题「白子」。
 
 ![preview](assets/preview.png)
 
@@ -31,7 +31,7 @@
 表盘二进制包含 4 个原生 face：`黑袜主屏 / 黑袜 AOD / 白袜主屏 / 白袜 AOD`，
 header `faceCount=4`、`feature=0x06`（多风格 + AOD），由系统原生「样式」编辑器切换：
 
-1. 在表盘主屏**长按** → 进入表盘轮播页（标题「白猫」，下方显示「耗电等级 1」）。
+1. 在表盘主屏**长按** → 进入表盘轮播页（标题「白子」，下方显示「耗电等级 1」）。
 2. 点底部 **编辑** → 进入「样式」页（只列出两个普通样式，AOD face 不会出现在列表里）。
 3. 在「样式」页**上下滑动**选择 **黑袜 / 白袜**（预览实时切换到对应 `theme2.lua` 与背景）。
 4. 点底部 **✓** 保存；选择会写入 `config.json` 的 `theme_id`（0=黑袜，2=白袜），重启后保持。
@@ -120,13 +120,13 @@ python3 watchface-schale/verify_face.py dist/vela_schale.bin
 python3 watchface-schale/build_face.py --emu-dir /tmp/schale_emu
 ```
 
-输出：`dist/vela_schale.bin`，表盘 ID `990000002`（9 位，社区自定义表盘 ID，与流萤 `990000001` 不冲突），标题 `白猫`，样式 `黑袜` / `白袜`。
+输出：`dist/vela_schale.bin`，表盘 ID `990000002`（9 位，社区自定义表盘 ID，与流萤 `990000001` 不冲突），标题 `白子`，样式 `黑袜` / `白袜`。
 
 ## 真机安装
 
 1. 手机打开 AstroBox 或「表盘自定义工具」，连接手环（**无需刷固件**）。
 2. 选择**本地安装表盘** → 选择 `dist/vela_schale.bin`。
-3. 安装后在表盘列表选择「白猫」；默认样式为「黑袜」。
+3. 安装后在表盘列表选择「白子」；默认样式为「黑袜」。
 4. 切换样式：长按表盘 → 编辑 → 样式 → 上下滑动选「黑袜 / 白袜」→ 点 ✓ 保存。
 5. 息屏显示：在手表系统设置中开启息屏显示/AOD；表盘已包含两个普通样式 + 两个配对 AOD face。
 6. 点击时间或下方日期→闹钟，点击金色秒→计时器，左上圆形按钮→运动，左下圆形按钮→设置；右下卡路里/步数→原生打开「活力指标」应用。
@@ -160,7 +160,7 @@ python3 watchface-schale/build_face.py --emu-dir /tmp/schale_emu
 
 环境：Vela 模拟器（Vela 5.0 miwear watch 镜像，466×466 圆屏；n67 设计 336×480 位于左上角）。
 
-- **独立 ID 共存**：流萤 `990000001` 与白猫 `990000002` 同时放在模拟器 `market/` 与 `watchface_list` 中，分别设为当前表盘均可正常加载
+- **独立 ID 共存**：流萤 `990000001` 与白子 `990000002` 同时放在模拟器 `market/` 与 `watchface_list` 中，分别设为当前表盘均可正常加载
   （日志 `create watchface(990000001)` / `create watchface(990000002)`），目录互不覆盖。
 - **原生多风格**：4 个 face 类型 `0/1/0/1`；长按 → 编辑 → 样式 可在黑袜/白袜间切换，日志加载 `theme2.lua`/`theme1.lua`，
   `config.json` 的 `theme_id` 在 `2`/`0` 间切换并保持。
@@ -183,4 +183,4 @@ python3 watchface-schale/build_face.py --emu-dir /tmp/schale_emu
 - 预览：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_schale_preview.png>
 - 表盘 ID：`990000002`（9 位独立 ID，避免与流萤互相覆盖）
 - 大小：733,317 字节
-- SHA-256：`fdacbe7001822ef89f6701f1f5628d1b601145c75a77123a226d39dd4c1a51f6`
+- SHA-256：`64ed71d4f512da8c0bcf8455ac96a3462daba104553a99ff0b535c7e5aaf3d04`

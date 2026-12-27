@@ -1,4 +1,4 @@
--- 白猫 SCHALE watchface for Xiaomi Smart Band 9 Pro (n67, 336x480)
+-- 白子 SCHALE watchface for Xiaomi Smart Band 9 Pro (n67, 336x480)
 -- Two selectable styles (黑袜 / 白袜) share this same Lua layout.
 -- Wake fade follows jeremisty99/miband9pro-brightness-fade (AOD x0.62 + START_OPA=97,
 -- 13 frames x 15ms ~195ms). Bottom-right calories/steps use native Sec[9] jumps.

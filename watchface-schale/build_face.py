@@ -469,7 +469,7 @@ def main():
     ap.add_argument("--preview-white", type=Path, default=ROOT / "assets/preview_white.png")
     ap.add_argument("--out", type=Path, default=REPO / "dist/vela_schale.bin")
     ap.add_argument("--face-id", default="990000002")
-    ap.add_argument("--title", default="白猫")
+    ap.add_argument("--title", default="白子")
     ap.add_argument("--style-a", default="黑袜")
     ap.add_argument("--style-b", default="白袜")
     ap.add_argument("--emu-dir", type=Path, default=None)
