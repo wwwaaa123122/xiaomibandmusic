@@ -1,11 +1,14 @@
 -- SHIROKO NEO watchface for Xiaomi Smart Band 9 Pro (n67, 336x480)
--- Modern anime "tactical HUD" layout: glass clock card, bright SPORT CTA,
--- battery/weather status pill, activity dock (steps / kcal / heart rate) and
--- a live step-goal bar.  Two selectable styles (黑袜 / 白袜) share this Lua.
+-- Modern anime "floating HUD" layout (v2): no rectangular cards/frames.
+--   * left vertical rail: icon-only SPORT circle (no text), battery/weather,
+--     STEPS + live progress bar, KCAL, BPM, icon-only gear at bottom-left
+--   * top-right floating clock cluster: SHIROKO/ABYDOS micro wordmark,
+--     big white HH:MM, cyan :SS, MM/DD WWW date
+--   * two selectable styles (黑袜 / 白袜) share this Lua
 --
 -- Practical shortcuts are native Sec[9] hit zones (no Lua touch handling):
---   SPORT button -> sports, clock/date -> alarm, seconds -> timer,
---   gear -> settings, dock metrics -> activities.
+--   SPORT icon -> sports, clock/date -> alarm, seconds -> timer,
+--   gear -> settings, rail metrics -> activities.
 --
 -- Wake fade follows jeremisty99/miband9pro-brightness-fade (AOD x0.62 +
 -- START_OPA=97, 13 frames x 15ms ~195ms).
@@ -61,24 +64,25 @@ local function make_label(opts)
   return passthrough(lvgl.Label(root, opts))
 end
 
--- Live step-goal bar (track is baked into the glass dock at x=76..140, y=434)
+-- Live step-goal bar (track is baked into the left rail at x=8..62, y=181)
 local step_bar = passthrough(lvgl.Object(root, {
-  x = 76,
-  y = 434,
+  x = 8,
+  y = 181,
   w = 1,
-  h = 4,
+  h = 3,
   bg_color = 0x22D3EE,
   bg_opa = 0,
-  radius = 2,
+  radius = 1,
   border_width = 0,
   pad_all = 0,
 }))
 
--- Top-right clock card: big white HH:MM, cyan :SS, MM/DD + weekday below.
+-- Top-right floating clock cluster (no card/box): big white HH:MM, cyan :SS,
+-- MM/DD + weekday below.
 local time_opts = {
   text = "00:00",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 292), y_ofs = 26 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 294), y_ofs = 24 },
 }
 if f_time then time_opts.text_font = f_time end
 local time_lbl = make_label(time_opts)
@@ -86,7 +90,7 @@ local time_lbl = make_label(time_opts)
 local sec_opts = {
   text = ":00",
   text_color = 0x67E8F9,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 296, y_ofs = 47 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 298, y_ofs = 45 },
 }
 if f_sec then sec_opts.text_font = f_sec end
 local sec_lbl = make_label(sec_opts)
@@ -94,16 +98,16 @@ local sec_lbl = make_label(sec_opts)
 local date_opts = {
   text = "--/-- ---",
   text_color = 0xD8ECFF,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 320), y_ofs = 78 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 76 },
 }
 if f_date then date_opts.text_font = f_date end
 local date_lbl = make_label(date_opts)
 
--- Top-left status pill: battery % and weather temperature (live labels).
+-- Left rail: battery % and weather temperature (live labels, no pill).
 local batt_opts = {
   text = "--%",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 39, y_ofs = 74 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 33, y_ofs = 75 },
 }
 if f_stat then batt_opts.text_font = f_stat end
 local batt_lbl = make_label(batt_opts)
@@ -111,16 +115,16 @@ local batt_lbl = make_label(batt_opts)
 local temp_opts = {
   text = "--°C",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 101, y_ofs = 74 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 33, y_ofs = 100 },
 }
 if f_stat then temp_opts.text_font = f_stat end
 local temp_lbl = make_label(temp_opts)
 
--- Bottom activity dock values (22px white, live data).
+-- Left vertical rail values (22px white, live data, stacked vertically).
 local steps_opts = {
   text = "--",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 76, y_ofs = 403 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 8, y_ofs = 151 },
 }
 if f_val then steps_opts.text_font = f_val end
 local steps_lbl = make_label(steps_opts)
@@ -128,7 +132,7 @@ local steps_lbl = make_label(steps_opts)
 local cal_opts = {
   text = "--",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 160, y_ofs = 403 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 8, y_ofs = 213 },
 }
 if f_val then cal_opts.text_font = f_val end
 local cal_lbl = make_label(cal_opts)
@@ -136,7 +140,7 @@ local cal_lbl = make_label(cal_opts)
 local bpm_opts = {
   text = "--",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 248, y_ofs = 403 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 8, y_ofs = 275 },
 }
 if f_val then bpm_opts.text_font = f_val end
 local bpm_lbl = make_label(bpm_opts)
@@ -282,7 +286,7 @@ local function refresh_stats()
   end
   if pct == nil then pct = 0 end
   if pct < 0 then pct = 0 elseif pct > 100 then pct = 100 end
-  local w = math.max(1, math.floor(pct * 64 / 100 + 0.5))
+  local w = math.max(1, math.floor(pct * 54 / 100 + 0.5))
   local opa = (pct > 0) and 255 or 0
   if cache.barW ~= w or cache.barOpa ~= opa then
     cache.barW = w

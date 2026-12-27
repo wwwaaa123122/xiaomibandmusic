@@ -44,16 +44,16 @@ APPS = {
 }
 
 # name, app, x, y, w, h  (absolute screen coordinates, 336x480 design)
-# Generous, mutually non-overlapping hit zones matching the baked HUD visuals.
+# Generous, mutually non-overlapping hit zones matching the floating v2 HUD.
 TAPS = [
-    ("tap_sport", "sport", 2, 6, 116, 68),            # cyan SPORT button (+ status pill edge)
-    ("tap_alarm_time", "alarm", 150, 12, 136, 62),    # HH:MM part of clock card
-    ("tap_timer", "timer", 286, 12, 44, 62),          # cyan :SS part of clock card
-    ("tap_alarm_date", "alarm", 150, 76, 180, 28),    # 12/28 SUN date line
-    ("tap_settings", "settings", 0, 396, 72, 68),     # round gear button
-    ("tap_steps", "activities", 72, 384, 78, 84),     # dock: STEPS column
-    ("tap_kcal", "activities", 150, 384, 88, 84),     # dock: KCAL column
-    ("tap_bpm", "activities", 238, 384, 88, 84),      # dock: BPM column
+    ("tap_sport", "sport", 4, 4, 70, 70),             # icon-only SPORT circle (top-left)
+    ("tap_alarm_time", "alarm", 150, 8, 140, 70),     # floating HH:MM (+ micro wordmark)
+    ("tap_timer", "timer", 290, 8, 40, 70),           # cyan :SS right of the clock
+    ("tap_alarm_date", "alarm", 150, 80, 180, 26),    # MM/DD WWW date line
+    ("tap_settings", "settings", 0, 396, 72, 68),     # plain gear icon (bottom-left)
+    ("tap_steps", "activities", 0, 132, 76, 56),      # left rail: STEPS block + bar
+    ("tap_kcal", "activities", 0, 194, 76, 44),       # left rail: KCAL block
+    ("tap_bpm", "activities", 0, 254, 76, 48),        # left rail: BPM block
 ]
 
 
