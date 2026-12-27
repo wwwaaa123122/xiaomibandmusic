@@ -116,6 +116,9 @@ jobs:
           python3 watchface-schale/build_face.py --out /tmp/vela_schale.bin
           python3 watchface-schale/verify_face.py /tmp/vela_schale.bin
           cmp /tmp/vela_schale.bin dist/vela_schale.bin
+          python3 watchface-shirako/build_face.py --out /tmp/vela_shirako.bin
+          python3 watchface-shirako/verify_face.py /tmp/vela_shirako.bin
+          cmp /tmp/vela_shirako.bin dist/vela_shirako.bin
 
   interconnect-phone:
     runs-on: ubuntu-latest
