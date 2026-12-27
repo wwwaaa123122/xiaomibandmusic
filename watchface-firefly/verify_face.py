@@ -9,9 +9,9 @@ from pathlib import Path
 MAGIC = 0x1234A55A
 EXPECTED_TAPS = [
     ("tap_sport", "0100f31000000000", 2, 2, 118, 70),
-    ("tap_alarm_date", "0100831200000000", 136, 2, 198, 42),
-    ("tap_alarm_time", "0100831200000000", 132, 44, 128, 80),
-    ("tap_timer", "0100631200000000", 260, 44, 76, 80),
+    ("tap_alarm_time", "0100831200000000", 132, 2, 128, 82),
+    ("tap_timer", "0100631200000000", 260, 2, 76, 82),
+    ("tap_alarm_date", "0100831200000000", 200, 84, 136, 40),
     ("tap_settings", "0100631100000000", 2, 412, 112, 66),
     ("tap_calories", "0100331100000000", 200, 376, 134, 52),
     ("tap_steps", "0100331100000000", 200, 428, 134, 52),
@@ -69,7 +69,7 @@ def main(path: Path) -> None:
     assert d[0x1E] == 0x06
     fid = d[0x28:0x68].split(b"\0", 1)[0].decode()
     title = d[0x68:0xA8].split(b"\0", 1)[0].decode("utf-8")
-    assert fid == "120917399902", fid
+    assert fid == "990000001", fid
     assert title == "流萤", title
 
     # preview

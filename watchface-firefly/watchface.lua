@@ -19,7 +19,7 @@ end
 local BOLD = { "MiSans-Demibold", "MiSans-Semibold", "MiSans-Medium", "MiSans-Regular" }
 local f_time = make_font(BOLD, 34)
 local f_sec = make_font(BOLD, 16)
-local f_date = make_font(BOLD, 12)
+local f_date = make_font(BOLD, 13)
 local f_val = make_font(BOLD, 20)
 
 local function passthrough(obj)
@@ -52,11 +52,11 @@ local function make_label(opts)
   return passthrough(lvgl.Label(root, opts))
 end
 
--- Top-right date/week, right-aligned to x=314
+-- Day + weekday below HH:MM:SS, right-aligned with the seconds right edge (x=289)
 local date_opts = {
-  text = "----.--.-- ---",
+  text = "----",
   text_color = 0x3E5C54,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 314), y_ofs = 18 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 289), y_ofs = 90 },
 }
 if f_date then date_opts.text_font = f_date end
 local date_lbl = make_label(date_opts)
@@ -158,7 +158,7 @@ local function play_wake_anim()
   end)
 end
 
-local WEEK = { "周日", "周一", "周二", "周三", "周四", "周五", "周六" }
+local WEEK = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" }
 
 local state = {
   hour = nil,
@@ -192,10 +192,12 @@ local function refresh_time()
 end
 
 local function refresh_date()
-  if state.year and state.month and state.day then
-    local wname = ""
-    if state.week ~= nil then wname = WEEK[(state.week % 7) + 1] or "" end
-    set_text("date", date_lbl, string.format("%04d.%02d.%02d %s", state.year, state.month, state.day, wname))
+  if not state.day then return end
+  if state.week ~= nil then
+    local wname = WEEK[(state.week % 7) + 1] or ""
+    set_text("date", date_lbl, string.format("%d %s", state.day, wname))
+  else
+    set_text("date", date_lbl, string.format("%d", state.day))
   end
 end
 
@@ -259,12 +261,6 @@ local function bind_data()
   sub("timeHour", 0, 23, function(v) state.hour = v; refresh_time() end)
   sub("timeMinute", 0, 59, function(v) state.minute = v; refresh_time() end)
   sub("timeSecond", 0, 59, function(v) state.second = v; refresh_time() end)
-  sub("dateYear", 1970, 2100, function(v)
-    if v < 100 then v = v + 2000 end
-    state.year = v
-    refresh_date()
-  end)
-  sub("dateMonth", 1, 12, function(v) state.month = v; refresh_date() end)
   sub("dateDay", 1, 31, function(v) state.day = v; refresh_date() end)
   sub("dateWeek", 0, 6, function(v) state.week = v; refresh_date() end)
   sub("healthStepCount", 0, 500000, function(v) state.steps = v; if state.screenOn then refresh_stats() end end)

@@ -49,9 +49,9 @@ APPS = {
 # Generous tap zones, still tight around the visuals and mutually non-overlapping.
 TAPS = [
     ("tap_sport", "sport", 2, 2, 118, 70),
-    ("tap_alarm_date", "alarm", 136, 2, 198, 42),
-    ("tap_alarm_time", "alarm", 132, 44, 128, 80),
-    ("tap_timer", "timer", 260, 44, 76, 80),
+    ("tap_alarm_time", "alarm", 132, 2, 128, 82),
+    ("tap_timer", "timer", 260, 2, 76, 82),
+    ("tap_alarm_date", "alarm", 200, 84, 136, 40),
     ("tap_settings", "settings", 2, 412, 112, 66),
     ("tap_calories", "activities", 200, 376, 134, 52),
     ("tap_steps", "activities", 200, 428, 134, 52),
@@ -274,8 +274,8 @@ def build(template_path: Path, lua_path: Path,
     if tpl[0x16] != 1:
         raise ValueError("expected n67 extended layout template (0x16 == 1)")
     raw_id = face_id.encode("ascii")
-    if not face_id.isdigit() or len(raw_id) != 12:
-        raise ValueError("face_id must be exactly 12 decimal digits")
+    if not face_id.isdigit() or len(raw_id) not in (9, 12):
+        raise ValueError("face_id must be 9 or 12 decimal digits")
     title_b = title.encode("utf-8")[:63]
 
     # --- template native AOD face (face 1 @0x148) payloads ---
@@ -468,7 +468,7 @@ def main():
     ap.add_argument("--preview-black", type=Path, default=ROOT / "assets/preview_black.png")
     ap.add_argument("--preview-white", type=Path, default=ROOT / "assets/preview_white.png")
     ap.add_argument("--out", type=Path, default=REPO / "dist/vela_schale.bin")
-    ap.add_argument("--face-id", default="120917399903")
+    ap.add_argument("--face-id", default="990000002")
     ap.add_argument("--title", default="白猫")
     ap.add_argument("--style-a", default="黑袜")
     ap.add_argument("--style-b", default="白袜")

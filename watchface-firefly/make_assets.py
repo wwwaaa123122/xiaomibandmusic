@@ -201,6 +201,24 @@ def make_pill(canvas: Image.Image, box, icon_img, label, font, icon_color, text_
     d.text((x0 + icon_pad + iw + 5, y0 + (y1 - y0 - th) // 2 - bb[1]), label, font=font, fill=text_color)
 
 
+def make_circle_button(canvas: Image.Image, cx: int, cy: int, r: int, icon_img: Image.Image):
+    """Near-transparent circular button with a white icon + soft dark shadow."""
+    sh = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
+    sd.ellipse((cx - r, cy - r + 2, cx + r, cy + r + 2), fill=(12, 22, 18, 46))
+    canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)))
+
+    btn = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    bd = ImageDraw.Draw(btn)
+    bd.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(255, 255, 255, 34), outline=(255, 255, 255, 58), width=1)
+    canvas.alpha_composite(btn)
+
+    icon_shadow = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    icon_shadow.alpha_composite(colorize(icon_img, (8, 18, 14, 150)), (cx - icon_img.width // 2 + 1, cy - icon_img.height // 2 + 2))
+    canvas.alpha_composite(icon_shadow.filter(ImageFilter.GaussianBlur(1.4)))
+    canvas.alpha_composite(icon_img, (cx - icon_img.width // 2, cy - icon_img.height // 2))
+
+
 def make_background(art_path: Path, font_dir: Path, out_path: Path):
     raw = Image.open(art_path).convert("RGB")
     # Dreamy bokeh backdrop covers full 336x480 (no hard seams), sharp subject layered on top
@@ -237,20 +255,16 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
     base = rgb.convert("RGBA")
 
     # feathered cream glows behind text zones (invisible edges, no frames)
-    soft_glow(base, (258, 66), 104, 86, 200)   # top-right time/date
+    soft_glow(base, (252, 72), 102, 84, 200)   # top-right time + date below it
     soft_glow(base, (270, 434), 96, 56, 140)   # bottom-right calories/steps
 
-    f_pill = load_font(font_dir, "MiSans-Demibold.ttf", 12)
-    ic_run = colorize(draw_icon_running(160).resize((17, 17), Image.LANCZOS), TEAL_ICON)
-    ic_gear = colorize(draw_icon_gear(160).resize((16, 16), Image.LANCZOS), (168, 122, 38, 255))
+    WHITE = (255, 255, 255, 255)
+    ic_run = colorize(draw_icon_running(160).resize((24, 24), Image.LANCZOS), WHITE)
+    ic_gear = colorize(draw_icon_gear(160).resize((24, 24), Image.LANCZOS), WHITE)
 
-    # top-left sport pill & bottom-left settings pill (matching compact pills)
-    make_pill(base, (14, 18, 90, 48), ic_run, "运动", f_pill, TEAL_ICON, FOREST, icon_pad=8)
-    make_pill(base, (14, 430, 90, 460), ic_gear, "设置", f_pill, GOLD, FOREST, icon_pad=8)
-
-    # tiny gold accent dash centered under the clock cluster (center x=252, y=96)
-    d = ImageDraw.Draw(base)
-    d.rounded_rectangle((236, 96, 268, 99), radius=1.5, fill=GOLD)
+    # circular near-transparent sport (top-left) & settings (bottom-left) buttons
+    make_circle_button(base, 38, 38, 24, ic_run)
+    make_circle_button(base, 38, 438, 24, ic_gear)
 
     # bottom-right metric icons (baked, aligned with Lua value positions)
     ic_flame = colorize(draw_icon_flame(160).resize((20, 20), Image.LANCZOS), GOLD_ICON)
@@ -266,15 +280,10 @@ def make_background(art_path: Path, font_dir: Path, out_path: Path):
 def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
     im = bg.copy().convert("RGBA")
     d = ImageDraw.Draw(im)
-    f_date = load_font(font_dir, "MiSans-Demibold.ttf", 12)
+    f_date = load_font(font_dir, "MiSans-Demibold.ttf", 13)
     f_time = load_font(font_dir, "MiSans-Demibold.ttf", 34)
     f_sec = load_font(font_dir, "MiSans-Demibold.ttf", 16)
     f_val = load_font(font_dir, "MiSans-Demibold.ttf", 20)
-
-    # date right-aligned to 314, y=18 (height 30px hit-safe)
-    date_txt = "2026.12.26 周六"
-    date_bb = d.textbbox((0, 0), date_txt, font=f_date)
-    d.text((314 - (date_bb[2] - date_bb[0]) - date_bb[0], 18), date_txt, font=f_date, fill=FOREST_SOFT)
 
     # time right-aligned to x=260, seconds left-aligned at x=263 (fixed slots, baseline-aligned)
     ty = 42
@@ -282,6 +291,11 @@ def make_preview(bg: Image.Image, font_dir: Path, out_path: Path):
     d.text((260 - (time_bb[2] - time_bb[0]) - time_bb[0], ty), "16:42", font=f_time, fill=FOREST)
     sec_y = ty + (f_time.getmetrics()[0] - f_sec.getmetrics()[0])
     d.text((263, sec_y), ":50", font=f_sec, fill=GOLD)
+
+    # day + weekday below HH:MM:SS, right-aligned with the seconds right edge (x=289)
+    date_txt = "27 SUN"
+    date_bb = d.textbbox((0, 0), date_txt, font=f_date)
+    d.text((289 - (date_bb[2] - date_bb[0]) - date_bb[0], 90), date_txt, font=f_date, fill=FOREST_SOFT)
 
     # bottom-right values left-aligned after baked icons
     d.text((254, 397), "328", font=f_val, fill=FOREST)

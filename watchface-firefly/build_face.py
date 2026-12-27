@@ -39,9 +39,9 @@ APPS = {
 # Generous tap zones, still tight around the visuals and mutually non-overlapping.
 TAPS = [
     ("tap_sport", "sport", 2, 2, 118, 70),
-    ("tap_alarm_date", "alarm", 136, 2, 198, 42),
-    ("tap_alarm_time", "alarm", 132, 44, 128, 80),
-    ("tap_timer", "timer", 260, 44, 76, 80),
+    ("tap_alarm_time", "alarm", 132, 2, 128, 82),
+    ("tap_timer", "timer", 260, 2, 76, 82),
+    ("tap_alarm_date", "alarm", 200, 84, 136, 40),
     ("tap_settings", "settings", 2, 412, 112, 66),
     ("tap_calories", "activities", 200, 376, 134, 52),
     ("tap_steps", "activities", 200, 428, 134, 52),
@@ -300,8 +300,8 @@ def build_minimal(template_path: Path, lua_path: Path, bg_png: Path, preview_png
     if tpl[0x16] != 1:
         raise ValueError("expected n67 extended layout template (0x16 == 1)")
     raw_id = face_id.encode("ascii")
-    if not face_id.isdigit() or len(raw_id) != 12:
-        raise ValueError("face_id must be exactly 12 decimal digits")
+    if not face_id.isdigit() or len(raw_id) not in (9, 12):
+        raise ValueError("face_id must be 9 or 12 decimal digits")
     title_b = title.encode("utf-8")[:63]
 
     # collect template AOD (face 1 @0x148) payloads
@@ -543,8 +543,8 @@ def build_full(template_path: Path, lua_path: Path, bg_png: Path, preview_png: P
 
     # --- patch header ---
     raw_id = face_id.encode("ascii")
-    if not face_id.isdigit() or len(raw_id) != 12:
-        raise ValueError("face_id must be exactly 12 decimal digits")
+    if not face_id.isdigit() or len(raw_id) not in (9, 12):
+        raise ValueError("face_id must be 9 or 12 decimal digits")
     data[0x1C] = 2              # normal face + AOD face
     data[0x1E] = 0x06           # multi-style + AOD
     data[0x28:0x68] = b"\x00" * 64
@@ -632,7 +632,7 @@ def main():
     ap.add_argument("--bg", type=Path, default=ROOT / "assets/background.png")
     ap.add_argument("--preview", type=Path, default=ROOT / "assets/preview.png")
     ap.add_argument("--out", type=Path, default=REPO / "dist/vela_firefly.bin")
-    ap.add_argument("--face-id", default="120917399902")
+    ap.add_argument("--face-id", default="990000001")
     ap.add_argument("--title", default="流萤")
     ap.add_argument("--emu-dir", type=Path, default=None)
     ap.add_argument("--emu-image-format", choices=["v9", "v8"], default="v9",
