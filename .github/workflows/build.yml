@@ -93,6 +93,30 @@ jobs:
             phone/dist/*.apk
             firmware/*.bin
 
+  watchfaces:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Pillow
+        run: python3 -m pip install --quiet pillow==10.2.0
+
+      - name: Check shared Lua template sync
+        run: python3 watchface-common/render_lua.py --check
+
+      - name: Build and verify watchfaces
+        run: |
+          python3 watchface-firefly/build_face.py --out /tmp/vela_firefly.bin
+          python3 watchface-firefly/verify_face.py /tmp/vela_firefly.bin
+          cmp /tmp/vela_firefly.bin dist/vela_firefly.bin
+          python3 watchface-schale/build_face.py --out /tmp/vela_schale.bin
+          python3 watchface-schale/verify_face.py /tmp/vela_schale.bin
+          cmp /tmp/vela_schale.bin dist/vela_schale.bin
+
   interconnect-phone:
     runs-on: ubuntu-latest
     steps:

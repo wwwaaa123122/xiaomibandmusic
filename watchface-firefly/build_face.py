@@ -12,11 +12,14 @@ AOD block as the always-on display and replace the main face with:
 from __future__ import annotations
 
 import argparse
-import colorsys
 import hashlib
 import struct
+import sys
 from pathlib import Path
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "watchface-common"))
+from aod_design import AOD_FACE_OFF, append_aod_to_data, design_aod_sections  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
@@ -46,10 +49,6 @@ TAPS = [
     ("tap_calories", "activities", 200, 376, 134, 52),
     ("tap_steps", "activities", 200, 428, 134, 52),
 ]
-
-# AOD first-frame brightness must match the main first frame: START_OPA=97.
-AOD_DIM_FACTOR = 0.62
-
 
 def align4(n: int) -> int:
     return (n + 3) & ~3
@@ -155,142 +154,6 @@ def make_sec5_payload(name: str, data: bytes) -> bytes:
 
 
 
-def recolor_palette_bgra(pal: bytes, mode: str) -> bytes:
-    """Recolor a 256-entry BGRA palette toward Firefly teal/gold while keeping alpha."""
-    out = bytearray(pal)
-    for i in range(256):
-        b, g, r, a = pal[i * 4 : i * 4 + 4]
-        if a == 0:
-            continue
-        h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
-        if s < 0.12:
-            # keep neutral white/gray highlights
-            continue
-        if mode == "teal":
-            h2 = 0.50 if v < 0.75 else 0.47
-            s2 = min(1.0, max(s, 0.55))
-            v2 = min(1.0, v * 1.08)
-        else:  # gold
-            h2 = 0.105
-            s2 = min(1.0, max(s, 0.62))
-            v2 = min(1.0, v * 1.08)
-        rr, gg, bb = colorsys.hsv_to_rgb(h2, s2, v2)
-        out[i * 4 + 0] = int(round(bb * 255))
-        out[i * 4 + 1] = int(round(gg * 255))
-        out[i * 4 + 2] = int(round(rr * 255))
-    return bytes(out)
-
-
-def decode_rle_stream(stream: bytes) -> tuple[int, bytes]:
-    magic, hdr = struct.unpack_from("<II", stream, 0)
-    if magic != 0x5AA521E0:
-        raise ValueError("bad RLE stream magic")
-    blksize = hdr & 0xF
-    rawlen = hdr >> 4
-    if blksize != 1:
-        raise ValueError(f"unsupported RLE blksize {blksize}")
-    out = bytearray()
-    pos = 8
-    while pos < len(stream):
-        ctrl = stream[pos]
-        pos += 1
-        if ctrl & 0x80:
-            cnt = ctrl & 0x7F
-            out.extend(stream[pos : pos + cnt])
-            pos += cnt
-        else:
-            cnt = ctrl
-            out.extend(stream[pos : pos + 1] * cnt)
-            pos += 1
-    if len(out) != rawlen:
-        raise ValueError(f"RLE length mismatch {len(out)} != {rawlen}")
-    return rawlen, bytes(out)
-
-
-def dim_palette_bgra(pal: bytes, factor: float) -> bytes:
-    """Scale RGB of a BGRA palette by factor, keeping alpha untouched."""
-    out = bytearray(pal)
-    for i in range(256):
-        out[i * 4 + 0] = max(0, min(255, round(out[i * 4 + 0] * factor)))
-        out[i * 4 + 1] = max(0, min(255, round(out[i * 4 + 1] * factor)))
-        out[i * 4 + 2] = max(0, min(255, round(out[i * 4 + 2] * factor)))
-    return bytes(out)
-
-
-def recolor_aod_lists(data: bytearray, aod_face_off: int = 0x148) -> None:
-    """Recolor the template's native AOD digit sprites to Firefly teal/gold."""
-    cnt3, off3 = struct.unpack_from("<II", data, aod_face_off + 8 + 3 * 8)
-    modes = ["teal", "teal", "gold", "gold", "gold", "teal"]
-    for row in range(cnt3):
-        row_off = off3 + row * 16
-        eid, res, po, ps = struct.unpack_from("<4I", data, row_off)
-        payload = bytes(data[po : po + ps])
-        if payload[0] != 0x10:
-            raise ValueError("unexpected AOD image list format")
-        count = payload[1]
-        w, h = struct.unpack_from("<HH", payload, 4)
-        lens = list(struct.unpack_from(f"<{count}I", payload, 12))
-        pos = 12 + 4 * count
-        new_streams = []
-        for ln in lens:
-            stream = payload[pos : pos + ln]
-            pos += ln
-            _rawlen, raw = decode_rle_stream(stream)
-            if len(raw) != 1024 + w * h:
-                raise ValueError(f"AOD list {row}: raw length {len(raw)} != {1024 + w * h}")
-            pal = recolor_palette_bgra(raw[:1024], modes[row % len(modes)])
-            pal = dim_palette_bgra(pal, AOD_DIM_FACTOR)
-            raw_new = pal + raw[1024:]
-            comp = rle_compress_lvgl(raw_new)
-            new_streams.append(
-                b"\xe0\x21\xa5\x5a"
-                + struct.pack("<I", 1 | (len(raw_new) << 4))
-                + comp
-            )
-        new_lens = [len(x) for x in new_streams]
-        new_payload = (
-            payload[:8]
-            + struct.pack("<I", sum(new_lens))
-            + struct.pack(f"<{count}I", *new_lens)
-            + b"".join(new_streams)
-        )
-        while len(data) & 3:
-            data.append(0)
-        new_off = len(data)
-        data.extend(new_payload)
-        struct.pack_into("<4I", data, row_off, eid, res, new_off, len(new_payload))
-
-
-def recolor_aod_list_payload(payload: bytes, mode: str) -> bytes:
-    if payload[0] != 0x10:
-        raise ValueError("unexpected AOD image list format")
-    count = payload[1]
-    w, h = struct.unpack_from("<HH", payload, 4)
-    lens = list(struct.unpack_from(f"<{count}I", payload, 12))
-    pos = 12 + 4 * count
-    new_streams = []
-    for ln in lens:
-        stream = payload[pos : pos + ln]
-        pos += ln
-        _rawlen, raw = decode_rle_stream(stream)
-        if len(raw) != 1024 + w * h:
-            raise ValueError(f"AOD list raw length {len(raw)} != {1024 + w * h}")
-        pal = recolor_palette_bgra(raw[:1024], mode)
-        pal = dim_palette_bgra(pal, AOD_DIM_FACTOR)
-        raw_new = pal + raw[1024:]
-        comp = rle_compress_lvgl(raw_new)
-        new_streams.append(
-            b"\xe0\x21\xa5\x5a" + struct.pack("<I", 1 | (len(raw_new) << 4)) + comp
-        )
-    new_lens = [len(x) for x in new_streams]
-    return (
-        payload[:8]
-        + struct.pack("<I", sum(new_lens))
-        + struct.pack(f"<{count}I", *new_lens)
-        + b"".join(new_streams)
-    )
-
-
 def build_minimal(template_path: Path, lua_path: Path, bg_png: Path, preview_png: Path,
                   out_bin: Path, face_id: str, title: str, emu_dir: Path | None,
                   emu_image_format: str = "v9") -> dict:
@@ -304,23 +167,9 @@ def build_minimal(template_path: Path, lua_path: Path, bg_png: Path, preview_png
         raise ValueError("face_id must be 9 or 12 decimal digits")
     title_b = title.encode("utf-8")[:63]
 
-    # collect template AOD (face 1 @0x148) payloads
-    aod_face = 0x148
-    aod_sections: dict[int, list[tuple[int, int, bytes]]] = {}
-    for s in range(10):
-        cnt, off = struct.unpack_from("<II", tpl, aod_face + 8 + s * 8)
-        rows = []
-        for j in range(cnt):
-            eid, res, po, ps = struct.unpack_from("<4I", tpl, off + j * 16)
-            rows.append((eid, res, bytes(tpl[po : po + ps])))
-        aod_sections[s] = rows
-    modes = ["teal", "teal", "gold", "gold", "gold", "teal"]
-    if len(aod_sections[3]) != len(modes):
-        raise ValueError("unexpected AOD image-list count")
-    aod_sections[3] = [
-        (eid, res, recolor_aod_list_payload(payload, modes[i]))
-        for i, (eid, res, payload) in enumerate(aod_sections[3])
-    ]
+    # Shared redesigned AOD (face 1 @0x148): smaller HH:MM + MM/DD + weekday.
+    aod_face = AOD_FACE_OFF
+    aod_sections = design_aod_sections(tpl, aod_face)
 
     out = bytearray(tpl[:0xA8])
     out += tpl[0xA8 : 0xA8 + FACE_HEADER]
@@ -584,8 +433,8 @@ def build_full(template_path: Path, lua_path: Path, bg_png: Path, preview_png: P
     data[aod_name_off:aod_name_off + NAME_SIZE] = b"\x00" * NAME_SIZE
     data[aod_name_off:aod_name_off + len(title_b)] = title_b
 
-    # --- recolor template AOD digits to Firefly palette ---
-    recolor_aod_lists(data, face1)
+    # --- replace template AOD with shared redesigned AOD sections ---
+    append_aod_to_data(data, face1, design_aod_sections(tpl, face1))
 
     # --- append preview tail ---
     if len(data) & 3:

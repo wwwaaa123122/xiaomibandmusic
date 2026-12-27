@@ -105,7 +105,7 @@ local START_OPA = 97
 local FRAMES = 13
 local PERIOD = 15
 local MIN_OPA = 1
-local FADE_STEP = 8 -- ceil(97 / 13)
+local FADE_STEP = (START_OPA + FRAMES - 1) // FRAMES -- ceil(97 / 13) = 8
 
 local veil = lvgl.Object(root, {
   x = 0, y = 0, w = W, h = H,
@@ -165,8 +165,6 @@ local state = {
   hour = nil,
   minute = nil,
   second = nil,
-  year = nil,
-  month = nil,
   day = nil,
   week = nil,
   steps = nil,
@@ -184,6 +182,7 @@ local function set_text(key, obj, txt)
 end
 
 local function refresh_time()
+  if not state.screenOn then return end
   if state.hour ~= nil and state.minute ~= nil then
     set_text("time", time_lbl, string.format("%02d:%02d", state.hour, state.minute))
   end
@@ -193,6 +192,7 @@ local function refresh_time()
 end
 
 local function refresh_date()
+  if not state.screenOn then return end
   if not state.day then return end
   if state.week ~= nil then
     local wname = WEEK[(state.week % 7) + 1] or ""
@@ -203,6 +203,7 @@ local function refresh_date()
 end
 
 local function refresh_stats()
+  if not state.screenOn then return end
   set_text("cal", cal_lbl, state.cal and tostring(state.cal) or "--")
   set_text("steps", steps_lbl, state.steps and tostring(state.steps) or "--")
 end
@@ -217,8 +218,6 @@ end
 local function sync_from_os()
   local ok, t = pcall(os.date, "*t")
   if not ok or type(t) ~= "table" then return end
-  state.year = t.year
-  state.month = t.month
   state.day = t.day
   state.week = (t.wday - 1) % 7
   state.hour = t.hour
@@ -258,6 +257,11 @@ local function sub(key, minV, maxV, fn)
   end
 end
 
+local function set_cal(v)
+  state.cal = v
+  if state.screenOn then refresh_stats() end
+end
+
 local function bind_data()
   sub("timeHour", 0, 23, function(v) state.hour = v; refresh_time() end)
   sub("timeMinute", 0, 59, function(v) state.minute = v; refresh_time() end)
@@ -265,7 +269,7 @@ local function bind_data()
   sub("dateDay", 1, 31, function(v) state.day = v; refresh_date() end)
   sub("dateWeek", 0, 6, function(v) state.week = v; refresh_date() end)
   sub("healthStepCount", 0, 500000, function(v) state.steps = v; if state.screenOn then refresh_stats() end end)
-  sub("healthCalorie", 0, 100000, function(v) state.cal = v; if state.screenOn then refresh_stats() end end)
+  sub("healthCalorie", 0, 100000, set_cal)
 end
 
 local fallback_timer = lvgl.Timer {
@@ -277,15 +281,49 @@ local fallback_timer = lvgl.Timer {
       pcall(function() t:pause() end)
       return
     end
-    pcall(sync_from_os)
+    if state.screenOn then pcall(sync_from_os) end
   end,
 }
+
+-- Some firmwares expose calories as healthCalorieValue instead of healthCalorie.
+-- Register the alias only if the primary channel produced no value shortly after
+-- boot, so firmwares where both names share one metric ID don't double-register.
+local cal_fallback_done = false
+local cal_fallback_timer = lvgl.Timer {
+  period = 1500,
+  repeat_count = 1,
+  paused = true,
+  cb = function(t)
+    pcall(function() t:pause() end)
+    if cal_fallback_done then return end
+    cal_fallback_done = true
+    if state.cal == nil then
+      sub("healthCalorieValue", 0, 100000, set_cal)
+    end
+  end,
+}
+
+local function pause_fallback()
+  pcall(function() fallback_timer:pause() end)
+  pcall(function() cal_fallback_timer:pause() end)
+end
+
+local function resume_fallback()
+  if not state.dmAlive then
+    pcall(function() fallback_timer:resume() end)
+  else
+    pcall(function() fallback_timer:pause() end)
+  end
+  if not cal_fallback_done and state.cal == nil then
+    pcall(function() cal_fallback_timer:resume() end)
+  end
+end
 
 local ok, err = xpcall(function()
   sync_from_os()
   bind_data()
   refresh_all()
-  fallback_timer:resume()
+  resume_fallback()
 end, debug.traceback)
 if not ok then
   lvgl.Label(root, {
@@ -298,6 +336,7 @@ end
 local function on_screen_on()
   state.screenOn = true
   if not state.dmAlive then pcall(sync_from_os) end
+  resume_fallback()
   refresh_all()
   play_wake_anim()
 end
@@ -308,6 +347,7 @@ end
 
 function pageOnPause()
   state.screenOn = false
+  pause_fallback()
   arm_veil()
 end
 
@@ -316,6 +356,7 @@ function ScreenStateChangedCB(pre, now, _)
     on_screen_on()
   elseif pre == "ON" and now ~= "ON" then
     state.screenOn = false
+    pause_fallback()
     arm_veil()
   end
 end

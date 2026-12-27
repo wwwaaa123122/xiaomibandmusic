@@ -6,7 +6,19 @@ import struct
 import sys
 from pathlib import Path
 
-MAGIC = 0x1234A55A
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "watchface-common"))
+from verify_common import (  # noqa: E402
+    MAGIC,
+    assert_even,
+    check_aod_face,
+    check_lua_static,
+    decode_410,
+    read_rows,
+    read_sec5_files,
+    read_sections,
+    rects_overlap,
+)
+
 EXPECTED_TAPS = [
     ("tap_sport", "0100f31000000000", 2, 2, 118, 70),
     ("tap_alarm_time", "0100831200000000", 132, 2, 128, 82),
@@ -16,42 +28,6 @@ EXPECTED_TAPS = [
     ("tap_calories", "0100331100000000", 200, 376, 134, 52),
     ("tap_steps", "0100331100000000", 200, 428, 134, 52),
 ]
-
-
-def decode_rle(stream: bytes) -> tuple[int, bytes]:
-    magic, hdr = struct.unpack_from("<II", stream, 0)
-    assert magic == 0x5AA521E0, hex(magic)
-    blksize, rawlen = hdr & 0xF, hdr >> 4
-    assert blksize == 1
-    out = bytearray()
-    pos = 8
-    while pos < len(stream):
-        ctrl = stream[pos]
-        pos += 1
-        if ctrl & 0x80:
-            cnt = ctrl & 0x7F
-            out.extend(stream[pos : pos + cnt])
-            pos += cnt
-        else:
-            out.extend(stream[pos : pos + 1] * ctrl)
-            pos += 1
-    assert len(out) == rawlen, (len(out), rawlen)
-    return rawlen, bytes(out)
-
-
-def decode_410(blob: bytes) -> tuple[int, int]:
-    fmt, dims, ln = struct.unpack_from("<III", blob, 0)
-    assert fmt == 0x410, hex(fmt)
-    w, h = dims & 0xFFFF, dims >> 16
-    rawlen, raw = decode_rle(blob[12 : 12 + ln])
-    assert rawlen == 1024 + w * h, (rawlen, 1024 + w * h)
-    return w, h
-
-
-def rects_overlap(a, b) -> bool:
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
-    return not (ax + aw <= bx or bx + bw <= ax or ay + ah <= by or by + bh <= ay)
 
 
 def main(path: Path) -> None:
@@ -76,10 +52,11 @@ def main(path: Path) -> None:
     prv = struct.unpack_from("<I", d, 0x20)[0]
     pw, ph = decode_410(d[prv:])
     assert (pw, ph) == (230, 328), (pw, ph)
+    assert_even("preview", pw, ph)
 
     face0 = 0xA8
     assert struct.unpack_from("<I", d, face0 + 4)[0] == prv
-    secs = [struct.unpack_from("<II", d, face0 + 8 + s * 8) for s in range(10)]
+    secs = read_sections(d, face0)
     # Sec[0]
     cnt0, off0 = secs[0]
     assert cnt0 == len(EXPECTED_TAPS) + 1
@@ -91,30 +68,17 @@ def main(path: Path) -> None:
     assert rows0[0][:3] == (0x05000000, 0, 0)
 
     # Sec[5]
-    cnt5, off5 = secs[5]
-    assert cnt5 == 2
-    files = {}
-    for i in range(cnt5):
-        eid, res, po, ps = struct.unpack_from("<4I", d, off5 + i * 16)
-        packed = struct.unpack_from("<I", d, po)[0]
-        nl, dl = packed >> 24, packed & 0xFFFFFF
-        name = d[po + 20 : po + 20 + nl].decode()
-        files[name] = d[po + 20 + nl : po + 20 + nl + dl]
-        assert eid == (0x05000000 | i)
-        assert ps == 20 + nl + dl
-    assert "_lua/theme1/theme1.lua" in files and "_lua/theme1/bg.bin" in files
-    lua = files["_lua/theme1/theme1.lua"].decode("utf-8")
-    for needle in ("pageOnResume", "pageOnPause", "ScreenStateChangedCB", "timeSecond",
-                   "healthStepCount", "healthCalorie", "bg.bin",
-                   "START_OPA = 97", "FRAMES = 13", "PERIOD = 15", "MIN_OPA = 1",
-                   "park_veil", "arm_veil"):
-        assert needle in lua, needle
-    assert "duration = 150" not in lua, "old 150ms black fade still present"
-    assert "open_detail" not in lua and "make_tap_area" not in lua, "Lua detail pages should be replaced by native jumps"
-    bg = files["_lua/theme1/bg.bin"]
+    files = read_sec5_files(d, secs[5])
+    assert set(files) == {0x05000000, 0x05000001}, sorted(hex(x) for x in files)
+    assert files[0x05000000][0] == "_lua/theme1/theme1.lua"
+    assert files[0x05000001][0] == "_lua/theme1/bg.bin"
+    lua = files[0x05000000][1].decode("utf-8")
+    check_lua_static(lua)
+    bg = files[0x05000001][1]
     hdr = struct.unpack_from("<I", bg, 0)[0]
     cf, w, h = hdr & 0x1F, (hdr >> 10) & 0x7FF, (hdr >> 21) & 0x7FF
     assert (cf, w, h) == (0x0A, 336, 480), (cf, w, h)
+    assert_even("background", w, h)
     assert len(bg) == 4 + 1024 + w * h
 
     # Sec[2] hit sprites
@@ -124,6 +88,7 @@ def main(path: Path) -> None:
         eid, res, po, ps = struct.unpack_from("<4I", d, off2 + i * 16)
         assert eid == (0x02000000 | i)
         sw, sh = decode_410(d[po : po + ps])
+        assert_even(f"sprite {i}", sw, sh)
         sprites[eid] = (sw, sh)
 
     # Sec[9] taps
@@ -143,44 +108,18 @@ def main(path: Path) -> None:
         assert sprites[img_id] == (w, h)
         assert rows0[i + 1][:3] == (eid, x, y), (name, rows0[i + 1])
 
-    # AOD face
+    # AOD face: trimmed to hour/minute only, dimmed palette, low lit-pixel ratio
     face1 = 0x148
     assert struct.unpack_from("<I", d, face1 + 4)[0] == 0
-    secs1 = [struct.unpack_from("<II", d, face1 + 8 + s * 8) for s in range(10)]
+    secs1 = read_sections(d, face1)
     assert secs1[5][0] == 0
-    for s in (0, 2, 3, 7):
-        assert secs1[s][0] > 0, s
-    cnt13, off13 = secs1[3]
-    assert cnt13 == 6
-    aod_max_rgb = 0
-    for i in range(cnt13):
-        eid, res, po, ps = struct.unpack_from("<4I", d, off13 + i * 16)
-        payload = d[po : po + ps]
-        assert payload[0] == 0x10
-        count = payload[1]
-        lw, lh = struct.unpack_from("<HH", payload, 4)
-        lens = struct.unpack_from(f"<{count}I", payload, 12)
-        pos = 12 + 4 * count
-        for ln in lens:
-            rawlen, raw = decode_rle(payload[pos : pos + ln])
-            pos += ln
-            assert rawlen == 1024 + lw * lh
-            pal = raw[:1024]
-            mx = 0
-            for k in range(0, 1024, 4):
-                b, g, r, a = pal[k : k + 4]
-                if a:
-                    mx = max(mx, r, g, b)
-            assert mx <= 165, (i, mx)
-            aod_max_rgb = max(aod_max_rgb, mx)
-        assert pos == len(payload)
-    # brightest AOD digits are 255 * 0.62 = 158 after dimming (paired with START_OPA=97)
-    assert 150 <= aod_max_rgb <= 165, aod_max_rgb
+    aod_max_rgb, aod_lit_ratio = check_aod_face(d, secs1, label="firefly AOD")
 
     print("OK", path.name, len(d), "bytes")
     print("face_id", fid, "title", title, "preview", f"{pw}x{ph}")
-    print("lua", len(lua.encode()), "bytes, bg", len(bg), "bytes, AOD lists", cnt13)
-    print("taps", [(n, c) for n, c, *_ in EXPECTED_TAPS], "AOD max RGB", aod_max_rgb)
+    print("lua", len(lua.encode()), "bytes, bg", len(bg), "bytes, AOD lists", secs1[3][0])
+    print("taps", [(n, c) for n, c, *_ in EXPECTED_TAPS])
+    print(f"AOD max RGB {aod_max_rgb}, lit {aod_lit_ratio:.2%}")
 
 
 if __name__ == "__main__":
