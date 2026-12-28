@@ -39,12 +39,12 @@
      收尾 `park_veil()`，无黑闪/亮度下凹；AOD 重新设计为缩小版青色 `HH:MM` + 金色 `MM/DD` + 英文星期缩写（亮像素 13.98%）；息屏暂停 fallback 定时器。
    - 产物 `dist/vela_schale.bin`（704,285 字节，9 位独立表盘 ID `990000002`，标题「白子」）；源码、素材、预览与说明见 `watchface-schale/README.md`。
 8. **`watchface-shirako/`（白子 NEO 现代二次元悬浮 HUD 多风格 Lua 表盘，含定制 AOD；横排/竖排两版）**
-   - 336×480 n67 独立设计，沿用用户现有两张白子插画（黑袜 / 白袜）。横排第一版 `dist/vela_shirako_flat.bin`（ID `990000003`，标题「白子 NEO」，591,421 字节）；竖排新版 `dist/vela_shirako.bin`（ID `990000004`，标题「白子 NEO 竖」，593,669 字节），两者 ID 不同可同时安装。
+   - 336×480 n67 独立设计，沿用用户现有两张白子插画（黑袜 / 白袜）。横排版 `dist/vela_shirako_flat.bin`（ID `990000003`，标题「白子 NEO」，561,177 字节）；竖排主产物 `dist/vela_shirako.bin`（ID `990000004`，标题「白子 NEO 竖」，563,425 字节），两者 ID 不同可同时安装，共用新版极简白字 AOD。
    - 现代二次元「无框悬浮 HUD」：去掉所有矩形玻璃卡片/胶囊/Dock，文字与图标直接浮在原画上，仅用无边界羽化暗角保证可读性。
    - 左侧窄栏竖排全部图标与数据：左上纯白跑步图标（无圆框、无文字/箭头）、电量+天气、步数（带细进度条）、千卡、心率，左下纯白齿轮（无蓝点）；不遮人物脸/水手服/主体。右上无英文微字标、右侧无橙点，仅保留青色小四角星。
    - 竖排版右上时间一列三行：`HH` / `MM` / `SS`（青色），下方一行 `MM/DD WWW`；横排版为 `HH:MM` + `:SS` + 一行日期。
    - 8 个原生 `Sec[9]` 热区：运动、闹钟（时/分或时钟、日期）、计时器（秒）、设置、活力指标（步数/千卡/心率），全部互不重叠；竖排版 `SS` 热区可直接命中计时器。
-   - 全新 AOD「夜光环霓虹」：横向空心霓虹管 7 段 `HH:MM` + 白子破碎光环 + `SHIROKO / ABYDOS` 点阵字标 + 切角日期徽章；×0.62 压暗，最亮通道 158，亮像素 6.92%。
+   - 极简白字 AOD（两版共用）：缩小为 38×64 实心圆角七段白字 `HH:MM`，下方一行白色 `MM/DD WWW`；删除旧光环/英文/徽章/彩条，全部使用中性白 `RGB(158,158,158)`（255×0.62），最亮通道 158，亮像素 2.73%（4395 px）。
    - 产物 `dist/vela_shirako.bin` + `dist/vela_shirako_flat.bin`，预览 `dist/vela_shirako_preview.png` / `dist/vela_shirako_flat_preview.png`；源码、素材、预览与说明见 `watchface-shirako/README.md`。
 9. **`watchface-common/` + `docs/WATCHFACE_SKILLS.md`（表盘公共模板与 Skill 对齐）**
    - 两套表盘共用 `watchface.lua.in` / `render_lua.py` 与 `verify_common.py`；CI 校验模板同步、重建并校验表盘。
@@ -154,7 +154,7 @@ CI（`.github/workflows/build.yml`）会自动构建以上全部 RPK 与 APK 并
 - **Android 模拟器**：`.github/workflows/build.yml` 的 `android-test` job 在 GitHub Actions（Ubuntu + KVM）上用 API 28 x86_64 模拟器安装并启动 `VelaMusic.apk`，通过 `uiautomator dump` 检查界面文本、确认无崩溃（结果见 job 的 Step Summary）。
 - **流萤表盘**：Vela 模拟器加载 `990000001` 主屏与 AOD 正常；AOD 重新设计为缩小版青色 `HH:MM` + 金色 `MM/DD` + 英文星期缩写（亮像素 13.98% ≤15%，调色板 ×0.62 最亮 RGB 158），亮屏渐显实测亮度单调上升（AOD→首帧→渐亮→全亮，无黑闪）；圆形透明按钮、日期移至时钟下方（几号+英文星期，右缘与秒对齐）、删除金色装饰线；7 个原生热区应用码实测打开 `sports` / `alarm` / `timer` / `settings`，右下卡路里/步数原生跳转 `com.xiaomi.miwear.activities`（活力指标）；息屏暂停 fallback 定时器，卡路里带 `healthCalorieValue` 延迟回退（无重复注册告警）；`verify_face.py` 结构校验通过，截图与日志见 `watchface-firefly/README.md`。
 - **白子多风格表盘**：Vela 模拟器加载 `990000002` 正常，原生解析出 4 个 face（`黑袜/黑袜/白袜/白袜`，类型 `0/1/0/1`）；长按 → 编辑 → 样式 可在黑袜/白袜间切换并持久化；AOD 重新设计为缩小版青色 `HH:MM` + 金色 `MM/DD` + 英文星期缩写（亮像素 13.98% ≤15%，调色板 ×0.62 最亮 RGB 158），亮屏渐显实测亮度单调上升（AOD→首帧→渐亮→全亮，无黑闪）；圆形透明按钮、日期移至时钟下方（几号+英文星期，右缘与秒对齐）、删除金色装饰线；7 个原生热区应用码实测打开 `sports` / `alarm` / `timer` / `settings`，右下卡路里/步数原生跳转 `com.xiaomi.miwear.activities`（活力指标）；息屏暂停 fallback 定时器，卡路里带 `healthCalorieValue` 延迟回退（无重复注册告警）；`verify_face.py` 结构校验通过，详见 `watchface-schale/README.md`。
-- **白子 NEO 表盘**：Vela 模拟器加载竖排版 `990000004` 正常；黑袜/白袜两套 `theme1.lua`/`theme2.lua` 分别加载并截图；AOD「夜光环霓虹」正常创建（max RGB 158、亮像素 6.92%）；亮屏渐显抓帧均值 5.3 → 95.9 → 134.7 → 155.3 单调上升；竖排版运动/闹钟/计时器/设置/步数/千卡/心率原生热区实测打开 `sports`/`alarm`/`timer`/`settings`/`activities`（计时器由真实 `SS` 热区 `g=(4,2)` 直接命中）；真实数值布局测试截图见 `watchface-shirako/screenshots/`；横排第一版保存在 `dist/vela_shirako_flat.bin`（commit `812ecdf`），详见 `watchface-shirako/README.md`。
+- **白子 NEO 表盘**：Vela 模拟器加载竖排版 `990000004` 正常；黑袜/白袜两套 `theme1.lua`/`theme2.lua` 分别加载并截图；极简白字 AOD 正常创建（max RGB 158、亮像素 2.73%，白色 38×64 时间 + 日期/星期一行）；亮屏渐显抓帧均值 3.9 → 96.0 → 130.0 → 155.4 单调上升；竖排版运动/闹钟/计时器/设置/步数/千卡/心率原生热区实测打开 `sports`/`alarm`/`timer`/`settings`/`activities`（计时器由真实 `SS` 热区 `g=(4,2)` 直接命中）；真实数值布局测试截图见 `watchface-shirako/screenshots/`；横排第一版 `dist/vela_shirako_flat.bin`（commit `812ecdf` 主屏布局，已同步新 AOD），详见 `watchface-shirako/README.md`。
 - **Skill 对齐**：Lua 生命周期/AOD 防烧屏/卡路里通道回退/共享模板与 CI 校验已按 `xiaomi-lua-watchface`、`xiaomi-band9pro-watchfaces` 落地；手环 10 专用 `watchfaces-noeba`（212×520/o66）不用于 9 Pro。真机变砖风险与验证清单见 `docs/WATCHFACE_SKILLS.md`。
 - 手机 ↔ 手环的真实 interconnect 握手仍需真机 + 小米运动健康（模拟器内没有 Mi Fitness 服务与手环）。
 

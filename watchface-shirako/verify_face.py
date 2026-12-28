@@ -102,12 +102,12 @@ def check_aod(d: bytes, secs: list[tuple[int, int]], label: str) -> dict:
     # Sec[0] targets/positions
     elems = [struct.unpack_from("<Ihh", p, 0) for _e, _r, p in sections[0]]
     assert elems[0] == (aod_design.EID_OVERLAY_IMAGE, 0, 0), elems[0]
-    assert elems[1] == (aod_design.EID_HOUR_WIDGET, 32, 142), elems[1]
-    assert elems[2] == (aod_design.EID_MINUTE_WIDGET, 182, 142), elems[2]
-    assert elems[3] == (aod_design.EID_MONTH_WIDGET, 84, 340), elems[3]
-    assert elems[4] == (aod_design.EID_SLASH_IMAGE, 136, 343), elems[4]
-    assert elems[5] == (aod_design.EID_DAY_WIDGET, 150, 340), elems[5]
-    assert elems[6] == (aod_design.EID_WEEKDAY_WIDGET, 212, 347), elems[6]
+    assert elems[1] == (aod_design.EID_HOUR_WIDGET, 82, 176), elems[1]
+    assert elems[2] == (aod_design.EID_MINUTE_WIDGET, 176, 176), elems[2]
+    assert elems[3] == (aod_design.EID_MONTH_WIDGET, 93, 278), elems[3]
+    assert elems[4] == (aod_design.EID_SLASH_IMAGE, 139, 280), elems[4]
+    assert elems[5] == (aod_design.EID_DAY_WIDGET, 153, 278), elems[5]
+    assert elems[6] == (aod_design.EID_WEEKDAY_WIDGET, 203, 284), elems[6]
 
     # Sec[2] image formats/dimensions
     img_by_eid = {eid: p for eid, _r, p in sections[2]}
@@ -120,7 +120,7 @@ def check_aod(d: bytes, secs: list[tuple[int, int]], label: str) -> dict:
     assert_even("AOD slash", sw, sh)
 
     # Sec[3] lists: counts + even dims + exact expected dims
-    expected = [(10, 60, 104), (10, 60, 104), (10, 22, 30), (7, 42, 16)]
+    expected = [(10, 38, 64), (10, 38, 64), (10, 20, 28), (7, 40, 16)]
     for i, (eid, _r, payload) in enumerate(sections[3]):
         assert eid == (0x03000007 + i), (label, i, hex(eid))
         assert payload[0] == 0x10
@@ -138,7 +138,7 @@ def check_aod(d: bytes, secs: list[tuple[int, int]], label: str) -> dict:
     stats = aod_design.aod_lit_stats(sections)
     assert 150 <= stats["max_rgb"] <= 165, stats
     assert stats["lit_ratio"] <= 0.15, stats
-    assert stats["lit_pixels"] >= 5000, stats  # designed content, not an empty overlay
+    assert stats["lit_pixels"] >= 2500, stats  # designed content, not an empty overlay
     return stats
 
 

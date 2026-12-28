@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Custom AOD design for SHIROKO NEO (n67 / 336x480).
+"""Minimal white AOD design for SHIROKO NEO (n67 / 336x480).
 
-Concept: "night halo neon" -- a horizontal neon-tube 7-segment HH:MM framed by
-Shiroko's broken halo ring, a SHIROKO / ABYDOS micro wordmark, and a chamfered
-date badge (coral pixel digits + cyan weekday).  Everything is generated
-deterministically with Pillow primitives (no external fonts), dimmed for AMOLED
-and kept well below the AOD lit-pixel budget.
+Per user feedback: AOD digits should be smaller and pure WHITE (much easier to
+read outdoors than cyan), with only a date + weekday line added -- no halo,
+wordmark, badge or decorative bars.
+
+Layout (336x480):
+  * compact solid-white 7-segment HH:MM, 38x64 digits, centered around y=208
+    (hour widget at x=82, minute widget at x=176, stride 40, white colon)
+  * one line below: MM/DD WWW (20x28 pixel date digits + 10x24 slash + 40x16
+    weekday), centered around y=292, all white
+
+All colours are already dimmed (max RGB channel 158 = 255 x 0.62) and the lit
+pixel ratio is far below the 15% AOD burn-in budget.
 
 Native AOD tables used:
-  Sec[0] elements : static full-screen overlay, hour, minute, month, slash, day, weekday
+  Sec[0] elements : static overlay (colon), hour, minute, month, slash, day, weekday
   Sec[2] images   : overlay 0x02000010 (336x480) + slash 0x02000011 (10x24)
   Sec[3] lists    : hour (10), minute (10), date (10), weekday (7)
   Sec[7] widgets  : 0x07000003 hour, 04 minute, 05 month, 06 day, 18 weekday
 """
 from __future__ import annotations
 
-import math
 import struct
 from PIL import Image, ImageDraw
 
@@ -23,30 +29,22 @@ AOD_FACE_OFF = 0x148
 AOD_DIM_FACTOR = 0.62
 AOD_MAX_RGB = 158
 
-# Final dimmed colours (already multiplied by AOD_DIM_FACTOR, max channel 158)
-CYAN = (43, 146, 158)       # neon tube time / halo
-CYAN_SOFT = (28, 88, 98)    # wordmark
-CYAN_DIM = (18, 56, 66)     # halo ring
-CYAN_FAINT = (10, 34, 42)   # halo inner arcs / ticks
-CORAL = (158, 86, 76)       # date digits / accent
-PINK = (158, 96, 120)       # small bottom accent
-BLUE_DIM = (52, 78, 100)    # ABYDOS micro text
+WHITE = (158, 158, 158)   # 255 x 0.62, neutral white for outdoor AOD readability
 BLACK = (0, 0, 0)
 
 # Geometry
-DIGIT_W, DIGIT_H = 60, 104
-DATE_W, DATE_H = 22, 30
-WEEKDAY_W, WEEKDAY_H = 42, 16
+DIGIT_W, DIGIT_H = 38, 64
+DATE_W, DATE_H = 20, 28
+WEEKDAY_W, WEEKDAY_H = 40, 16
 SLASH_W, SLASH_H = 10, 24
 
-TIME_Y = 142
-TIME_X = (32, 182)  # hour widget x, minute widget x (each renders 2 digits, stride 62)
-DATE_Y = 340
-DATE_X = (84, 110, 150, 176)  # month widget x, day widget x (each renders 2 digits, stride 24)
-SLASH_POS = (136, 343)
-WEEKDAY_POS = (212, 347)
+TIME_Y = 176
+TIME_X = (82, 176)            # hour widget x, minute widget x (2 digits each, stride 40)
+DATE_Y = 278
+DATE_X = (93, 153)            # month widget x, day widget x (2 digits each, stride 22)
+SLASH_POS = (139, 280)
+WEEKDAY_POS = (203, 284)
 OVERLAY_POS = (0, 0)
-RING_CENTER = (168, 194)
 
 # Template EIDs
 EID_HOUR_WIDGET = 0x07000003
@@ -63,7 +61,7 @@ EID_SLASH_IMAGE = 0x02000011
 
 WEEKDAYS = ("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 
-# 5x7 bitmap glyphs (digits + letters used by weekday/wordmark)
+# 5x7 bitmap glyphs (digits + letters used by weekday)
 GLYPHS = {
     "0": ["01110", "10001", "10011", "10101", "11001", "10001", "01110"],
     "1": ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
@@ -76,13 +74,11 @@ GLYPHS = {
     "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
     "9": ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
     "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "B": ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
     "D": ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
     "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
     "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
     "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
     "I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-    "K": ["10001", "10010", "10100", "11000", "10100", "10010", "10001"],
     "M": ["10001", "11011", "10101", "10101", "10001", "10001", "10001"],
     "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
     "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
@@ -91,9 +87,6 @@ GLYPHS = {
     "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
     "U": ["10001", "10001", "10001", "10001", "10001", "10001", "01110"],
     "W": ["10001", "10001", "10001", "10101", "10101", "11011", "10001"],
-    "/": ["00001", "00010", "00010", "00100", "01000", "01000", "10000"],
-    ":": ["00000", "00100", "00100", "00000", "00100", "00100", "00000"],
-    "Y": ["10001", "10001", "01010", "00100", "00100", "00100", "00100"],
     " ": ["00000"] * 7,
 }
 
@@ -187,7 +180,6 @@ def clamp_rgb(im: Image.Image, limit: int = AOD_MAX_RGB) -> Image.Image:
 
 
 def draw_bitmap_text(draw: ImageDraw.ImageDraw, x: int, y: int, text: str, scale: int, color, spacing: int | None = None):
-    """Draw 5x7 bitmap text with top-left (x,y). spacing is in pixels between glyphs."""
     if spacing is None:
         spacing = scale
     cx = x
@@ -209,7 +201,7 @@ def bitmap_text_width(text: str, scale: int, spacing: int | None = None) -> int:
     return len(text) * 5 * scale + max(0, len(text) - 1) * spacing
 
 
-# 7-segment neon-tube digits
+# Solid white 7-segment digits (smaller, bolder than the old hollow cyan tubes)
 SEGMENTS = {
     "0": "abcdef",
     "1": "bc",
@@ -223,53 +215,46 @@ SEGMENTS = {
     "9": "abfgcd",
 }
 
-# Segment endpoints in the 60x104 digit box (drawn as round-capped capsules)
+# Segment endpoints in the 38x64 digit box (round-capped capsules, thickness 6)
 SEG_GEOM = {
-    "a": ((17, 9), (43, 9)),
-    "g": ((17, 52), (43, 52)),
-    "d": ((17, 95), (43, 95)),
-    "f": ((10, 17), (10, 44)),
-    "b": ((50, 17), (50, 44)),
-    "e": ((10, 60), (10, 87)),
-    "c": ((50, 60), (50, 87)),
+    "a": ((11, 5), (27, 5)),
+    "g": ((11, 32), (27, 32)),
+    "d": ((11, 59), (27, 59)),
+    "f": ((6, 11), (6, 26)),
+    "b": ((32, 11), (32, 26)),
+    "e": ((6, 38), (6, 53)),
+    "c": ((32, 38), (32, 53)),
 }
 
 
-def draw_neon_digit(digit: str, ss: int = 4) -> Image.Image:
-    """Hollow neon-tube 7-segment digit on black (60x104)."""
+def draw_solid_digit(digit: str, ss: int = 4) -> Image.Image:
+    """Solid white rounded 7-segment digit on black (38x64)."""
     w, h = DIGIT_W, DIGIT_H
     im = Image.new("RGB", (w * ss, h * ss), BLACK)
     d = ImageDraw.Draw(im)
     if digit == "1":
-        # Custom centered '1' with a flag + base so it sits balanced between neighbours.
-        geom = [((21, 24), (30, 15)), ((30, 15), (30, 89)), ((20, 90), (40, 90))]
+        # centered '1' with a small flag and base
+        geom = [((19, 10), (19, 56)), ((19, 10), (13, 16)), ((12, 59), (26, 59))]
     else:
         geom = [SEG_GEOM[s] for s in SEGMENTS[digit]]
-    outer_r = 5.8 * ss
-    inner_r = 2.65 * ss
+    r = 3.0 * ss
     for (x0, y0), (x1, y1) in geom:
         x0, y0, x1, y1 = x0 * ss, y0 * ss, x1 * ss, y1 * ss
-        d.line([(x0, y0), (x1, y1)], fill=CYAN, width=int(round(outer_r * 2)))
-        d.ellipse((x0 - outer_r, y0 - outer_r, x0 + outer_r, y0 + outer_r), fill=CYAN)
-        d.ellipse((x1 - outer_r, y1 - outer_r, x1 + outer_r, y1 + outer_r), fill=CYAN)
-    # carve hollow inner tube so adjacent segments merge into one neon outline
-    for (x0, y0), (x1, y1) in geom:
-        x0, y0, x1, y1 = x0 * ss, y0 * ss, x1 * ss, y1 * ss
-        d.line([(x0, y0), (x1, y1)], fill=BLACK, width=int(round(inner_r * 2)))
-        d.ellipse((x0 - inner_r, y0 - inner_r, x0 + inner_r, y0 + inner_r), fill=BLACK)
-        d.ellipse((x1 - inner_r, y1 - inner_r, x1 + inner_r, y1 + inner_r), fill=BLACK)
+        d.line([(x0, y0), (x1, y1)], fill=WHITE, width=int(round(r * 2)))
+        d.ellipse((x0 - r, y0 - r, x0 + r, y0 + r), fill=WHITE)
+        d.ellipse((x1 - r, y1 - r, x1 + r, y1 + r), fill=WHITE)
     return clamp_rgb(im.resize((w, h), Image.LANCZOS))
 
 
 def make_digit_list(kind: str) -> bytes:
     if kind == "time":
-        imgs = [draw_neon_digit(str(d)) for d in range(10)]
+        imgs = [draw_solid_digit(str(d)) for d in range(10)]
     elif kind == "date":
         imgs = []
         for d in range(10):
             im = Image.new("RGB", (DATE_W, DATE_H), BLACK)
             dr = ImageDraw.Draw(im)
-            draw_bitmap_text(dr, 1, 1, str(d), 4, CORAL, spacing=0)
+            draw_bitmap_text(dr, 0, 0, str(d), 4, WHITE, spacing=0)
             imgs.append(im)
     else:
         raise ValueError(kind)
@@ -282,7 +267,7 @@ def make_weekday_list() -> bytes:
         im = Image.new("RGB", (WEEKDAY_W, WEEKDAY_H), BLACK)
         dr = ImageDraw.Draw(im)
         tw = bitmap_text_width(text, 2, 2)
-        draw_bitmap_text(dr, (WEEKDAY_W - tw) // 2, 1, text, 2, CYAN, spacing=2)
+        draw_bitmap_text(dr, (WEEKDAY_W - tw) // 2, 1, text, 2, WHITE, spacing=2)
         imgs.append(im)
     return encode_list_rgb(imgs)
 
@@ -290,91 +275,19 @@ def make_weekday_list() -> bytes:
 def make_slash_image() -> Image.Image:
     im = Image.new("RGB", (SLASH_W, SLASH_H), BLACK)
     dr = ImageDraw.Draw(im)
-    # small coral slash built from 2px blocks (crisp pixel look)
-    for i in range(12):
-        y = 3 + i * 1.5
-        x = 7.5 - i * 0.5
-        dr.rectangle((round(x), round(y), round(x) + 1, round(y) + 2), fill=CORAL)
+    dr.line([(8, 3), (2, 20)], fill=WHITE, width=2)
     return im
 
 
 def make_static_overlay() -> Image.Image:
-    """336x480 full-screen AOD decoration (black background, no digits)."""
+    """336x480 black overlay containing only the white time colon."""
     ss = 4
-    w, h = 336 * ss, 480 * ss
-    im = Image.new("RGB", (w, h), BLACK)
+    im = Image.new("RGB", (336 * ss, 480 * ss), BLACK)
     d = ImageDraw.Draw(im)
-
-    def S(v):
-        return int(round(v * ss))
-
-    # ---- top micro wordmark: lines + SHIROKO + ABYDOS + coral diamonds ----
-    f_word = "SHIROKO"
-    fw = bitmap_text_width(f_word, 2, 3)
-    wx = (336 - fw) // 2
-    draw_bitmap_text(d, S(wx), S(56), f_word, 2 * ss, CYAN_SOFT, spacing=3 * ss)
-    sub = "ABYDOS // 02"
-    sw = bitmap_text_width(sub, 1, 2)
-    draw_bitmap_text(d, S((336 - sw) // 2), S(80), sub, 1 * ss, BLUE_DIM, spacing=2 * ss)
-    # flanking lines + ticks
-    for x0, x1 in ((58, 108), (228, 278)):
-        d.line([(S(x0), S(64)), (S(x1), S(64))], fill=CYAN_SOFT, width=S(1.2))
-        d.line([(S(x1 if x0 < 168 else x0), S(60)), (S(x1 if x0 < 168 else x0), S(68))], fill=CYAN, width=S(1.6))
-    # coral diamonds at both ends
-    for cx, cy in ((48, 64), (288, 64)):
-        r = 4
-        d.polygon([(S(cx), S(cy - r)), (S(cx + r), S(cy)), (S(cx), S(cy + r)), (S(cx - r), S(cy))], fill=CORAL)
-
-    # ---- Shiroko broken halo ring behind the time ----
-    cx, cy = RING_CENTER
-    # arcs: (radius, start_deg, end_deg, colour, width)
-    arcs = [
-        (100, 106, 254, CYAN_DIM, 2.0),   # outer left arc
-        (100, -74, 74, CYAN_DIM, 2.0),    # outer right arc
-        (74, 214, 326, CYAN_FAINT, 2.0),  # inner top arc
-        (74, 34, 146, CYAN_FAINT, 2.0),   # inner bottom arc
-        (112, 160, 200, CYAN_FAINT, 1.5), # outer top-left accent
-        (112, -20, 20, CYAN_FAINT, 1.5),  # outer right accent
-    ]
-    for r, a0, a1, col, lw in arcs:
-        d.arc([S(cx - r), S(cy - r), S(cx + r), S(cy + r)], start=a0, end=a1, fill=col, width=S(lw))
-    # crosshair ticks left/right + small diamond nodes
-    for dx in (-1, 1):
-        d.line([(S(cx + dx * 100), S(cy)), (S(cx + dx * 114), S(cy))], fill=CYAN_DIM, width=S(2))
-        nx, ny = cx + dx * 120, cy
-        r = 3.5
-        d.polygon([(S(nx), S(ny - r)), (S(nx + r), S(ny)), (S(nx), S(ny + r)), (S(nx - r), S(ny))], fill=CYAN)
-    # top/bottom short ticks
-    d.line([(S(cx), S(cy - 114)), (S(cx), S(cy - 106))], fill=CYAN_DIM, width=S(2))
-    d.line([(S(cx), S(cy + 106)), (S(cx), S(cy + 116))], fill=CYAN_DIM, width=S(2))
-
-    # ---- time colon (two hollow rounded squares, same neon language) ----
-    for yy in (170, 208):
+    # two white rounded squares between HH and MM (time box y=176..240)
+    for yy in (194, 218):
         x0, y0 = 163, yy
-        d.rounded_rectangle((S(x0), S(y0), S(x0 + 10), S(y0 + 10)), radius=S(2.2), fill=CYAN)
-        d.rounded_rectangle((S(x0 + 2.5), S(y0 + 2.5), S(x0 + 7.5), S(y0 + 7.5)), radius=S(1.0), fill=BLACK)
-
-    # ---- date badge (chamfered outline) ----
-    bx0, by0, bx1, by1 = 68, 332, 268, 372
-    cut = 9
-    poly = [
-        (S(bx0 + cut), S(by0)), (S(bx1), S(by0)), (S(bx1), S(by1 - cut)),
-        (S(bx1 - cut), S(by1)), (S(bx0), S(by1)), (S(bx0), S(by0 + cut)),
-    ]
-    d.line(poly + [poly[0]], fill=(30, 92, 104), width=S(1.6), joint="curve")
-    # coral accent segment on the left edge + small cyan tick on top-right
-    d.line([(S(bx0), S(by0 + cut + 1)), (S(bx0), S(by1 - 10))], fill=CORAL, width=S(2.4))
-    d.line([(S(bx1 - 26), S(by0)), (S(bx1 - 6), S(by0))], fill=CYAN, width=S(2.0))
-
-    # ---- bottom micro accent: three short bars + tiny AOD label ----
-    y = 394
-    bars = [(142, 12, CYAN), (158, 6, CORAL), (168, 4, PINK), (176, 18, CYAN_DIM)]
-    for x0, ln, col in bars:
-        d.rounded_rectangle((S(x0), S(y), S(x0 + ln), S(y + 2)), radius=S(1), fill=col)
-    label = "AOD"
-    lw = bitmap_text_width(label, 1, 2)
-    draw_bitmap_text(d, S((336 - lw) // 2), S(404), label, 1 * ss, (40, 76, 92), spacing=2 * ss)
-
+        d.rounded_rectangle((x0 * ss, y0 * ss, (x0 + 10) * ss, (y0 + 10) * ss), radius=int(2.2 * ss), fill=WHITE)
     return clamp_rgb(im.resize((336, 480), Image.LANCZOS))
 
 
@@ -413,7 +326,7 @@ def design_aod_sections(tpl: bytes, aod_face_off: int = AOD_FACE_OFF) -> dict[in
         (EID_MINUTE_WIDGET, TIME_X[1], TIME_Y),
         (EID_MONTH_WIDGET, DATE_X[0], DATE_Y),
         (EID_SLASH_IMAGE, *SLASH_POS),
-        (EID_DAY_WIDGET, DATE_X[2], DATE_Y),
+        (EID_DAY_WIDGET, DATE_X[1], DATE_Y),
         (EID_WEEKDAY_WIDGET, *WEEKDAY_POS),
     ]
     sec0 = [(idx, 0, _elem_payload(target, x, y)) for idx, (target, x, y) in enumerate(elements)]
@@ -437,51 +350,11 @@ def design_aod_sections(tpl: bytes, aod_face_off: int = AOD_FACE_OFF) -> dict[in
 # --------------------------------------------------------------------------
 # Preview / analysis
 # --------------------------------------------------------------------------
-def _list_images(payload: bytes) -> list[Image.Image]:
-    assert payload[0] == 0x10
-    count = payload[1]
-    w, h = struct.unpack_from("<HH", payload, 4)
-    lens = struct.unpack_from(f"<{count}I", payload, 12)
-    pos = 12 + 4 * count
-    imgs = []
-    for ln in lens:
-        stream = payload[pos : pos + ln]
-        pos += ln
-        magic, hdr = struct.unpack_from("<II", stream, 0)
-        assert magic == 0x5AA521E0
-        blksize, rawlen = hdr & 0xF, hdr >> 4
-        assert blksize == 1
-        out = bytearray()
-        p = 8
-        while p < len(stream):
-            ctrl = stream[p]
-            p += 1
-            if ctrl & 0x80:
-                n = ctrl & 0x7F
-                out.extend(stream[p : p + n])
-                p += n
-            else:
-                out.extend(stream[p : p + 1] * ctrl)
-                p += 1
-        assert len(out) == rawlen == 1024 + w * h
-        pal, idx = out[:1024], out[1024:]
-        rgba = bytearray(w * h * 4)
-        for i, pi in enumerate(idx):
-            b, g, r, a = pal[pi * 4 : pi * 4 + 4]
-            rgba[i * 4 : i * 4 + 4] = bytes((r, g, b, a))
-        imgs.append(Image.frombytes("RGBA", (w, h), bytes(rgba)).convert("RGB"))
-    assert pos == len(payload)
-    return imgs
-
-
-def _decode_410_rgb(blob: bytes) -> Image.Image:
-    fmt, dims, ln = struct.unpack_from("<III", blob, 0)
-    assert fmt == 0x410
-    w, h = dims & 0xFFFF, dims >> 16
-    stream = blob[12 : 12 + ln]
+def _decode_rle_stream(stream: bytes) -> bytes:
     magic, hdr = struct.unpack_from("<II", stream, 0)
     assert magic == 0x5AA521E0
-    rawlen = hdr >> 4
+    blksize, rawlen = hdr & 0xF, hdr >> 4
+    assert blksize == 1
     out = bytearray()
     p = 8
     while p < len(stream):
@@ -494,13 +367,41 @@ def _decode_410_rgb(blob: bytes) -> Image.Image:
         else:
             out.extend(stream[p : p + 1] * ctrl)
             p += 1
-    assert len(out) == rawlen == 1024 + w * h
-    pal, idx = out[:1024], out[1024:]
+    assert len(out) == rawlen
+    return bytes(out)
+
+
+def _palette_to_rgb(raw: bytes, w: int, h: int) -> Image.Image:
+    assert len(raw) == 1024 + w * h
+    pal, idx = raw[:1024], raw[1024:]
     rgba = bytearray(w * h * 4)
     for i, pi in enumerate(idx):
         b, g, r, a = pal[pi * 4 : pi * 4 + 4]
         rgba[i * 4 : i * 4 + 4] = bytes((r, g, b, a))
     return Image.frombytes("RGBA", (w, h), bytes(rgba)).convert("RGB")
+
+
+def _list_images(payload: bytes) -> list[Image.Image]:
+    assert payload[0] == 0x10
+    count = payload[1]
+    w, h = struct.unpack_from("<HH", payload, 4)
+    lens = struct.unpack_from(f"<{count}I", payload, 12)
+    pos = 12 + 4 * count
+    imgs = []
+    for ln in lens:
+        raw = _decode_rle_stream(payload[pos : pos + ln])
+        pos += ln
+        imgs.append(_palette_to_rgb(raw, w, h))
+    assert pos == len(payload)
+    return imgs
+
+
+def _decode_410_rgb(blob: bytes) -> Image.Image:
+    fmt, dims, ln = struct.unpack_from("<III", blob, 0)
+    assert fmt == 0x410
+    w, h = dims & 0xFFFF, dims >> 16
+    raw = _decode_rle_stream(blob[12 : 12 + ln])
+    return _palette_to_rgb(raw, w, h)
 
 
 def render_aod_preview(sections: dict[int, list[tuple[int, int, bytes]]], hour="23", minute="50", month="12", day="28", weekday=0) -> Image.Image:
@@ -511,12 +412,9 @@ def render_aod_preview(sections: dict[int, list[tuple[int, int, bytes]]], hour="
     sec3 = {eid: payload for eid, _r, payload in sections[3]}
 
     def paste(payload, pos):
-        im = _decode_410_rgb(payload)
-        canvas.paste(im, pos)
+        canvas.paste(_decode_410_rgb(payload), pos)
 
-    # static overlay first
     paste(sec2[EID_OVERLAY_IMAGE], sec0[EID_OVERLAY_IMAGE])
-    # time digits
     hd = _list_images(sec3[EID_HOUR_LIST])
     md = _list_images(sec3[EID_MINUTE_LIST])
     dd = _list_images(sec3[EID_DATE_LIST])
@@ -545,21 +443,10 @@ def aod_lit_stats(sections: dict[int, list[tuple[int, int, bytes]]]) -> dict:
     max_rgb = 0
     for _eid, _r, payload in sections[2]:
         im = _decode_410_rgb(payload)
-        px = im.load()
-        for yy in range(im.height):
-            for xx in range(im.width):
-                max_rgb = max(max_rgb, *px[xx, yy])
+        max_rgb = max(max_rgb, max(max(px) for px in im.getdata()))
     for _eid, _r, payload in sections[3]:
         for im in _list_images(payload):
-            px = im.load()
-            for yy in range(im.height):
-                for xx in range(im.width):
-                    max_rgb = max(max_rgb, *px[xx, yy])
+            max_rgb = max(max_rgb, max(max(px) for px in im.getdata()))
     frame = render_aod_preview(sections)
-    px = frame.load()
-    lit = 0
-    for yy in range(480):
-        for xx in range(336):
-            if max(px[xx, yy]) > 8:
-                lit += 1
+    lit = sum(1 for px in frame.getdata() if max(px) > 8)
     return {"max_rgb": max_rgb, "lit_pixels": lit, "lit_ratio": lit / (336 * 480)}
