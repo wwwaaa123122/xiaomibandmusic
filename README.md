@@ -45,7 +45,7 @@
    - 竖排版右上时间一列三行：`HH` / `MM` / `SS`（青色），下方一行 `MM/DD WWW`；横排版为 `HH:MM` + `:SS` + 一行日期。
    - 8 个原生 `Sec[9]` 热区：运动、闹钟（时/分或时钟、日期）、计时器（秒）、设置、活力指标（步数/千卡/心率），全部互不重叠；竖排版 `SS` 热区可直接命中计时器。
    - 极简白字 AOD（两版共用）：缩小为 38×64 实心圆角七段白字 `HH:MM`，下方一行白色 `MM/DD WWW`；删除旧光环/英文/徽章/彩条，全部使用中性白 `RGB(158,158,158)`（255×0.62），最亮通道 158，亮像素 2.73%（4395 px）。
-   - 产物 `dist/vela_shirako.bin` + `dist/vela_shirako_flat.bin`，预览 `dist/vela_shirako_preview.png` / `dist/vela_shirako_flat_preview.png`；源码、素材、预览与说明见 `watchface-shirako/README.md`。
+   - 产物 `dist/vela_shirako.bin` + `dist/vela_shirako_flat.bin`，预览 `dist/vela_shirako_preview.png` / `dist/vela_shirako_flat_preview.png`；上传用预览图（230×328 及 2×/3×/4× 双背景、AOD）在 `watchface-shirako/upload/`；源码、素材、预览与说明见 `watchface-shirako/README.md`。
 9. **`watchface-common/` + `docs/WATCHFACE_SKILLS.md`（表盘公共模板与 Skill 对齐）**
    - 两套表盘共用 `watchface.lua.in` / `render_lua.py` 与 `verify_common.py`；CI 校验模板同步、重建并校验表盘。
    - 说明 9 Pro（336×480/n67）与手环 10（212×520/o66，Noeba 仅支持手环 10）的边界、变砖风险与真机验证清单，详见 `docs/WATCHFACE_SKILLS.md`。

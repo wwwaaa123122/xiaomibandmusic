@@ -132,6 +132,34 @@ AOD 两版共用，黑底上只保留时间、日期和星期：
   全部宽高为偶数。两个 AOD face 共享同一套表。
 - 模拟器实测（`screenshots/emulator_aod.png`）：`watchface_aod_create` 正常，`22:39` 与 `12/28 MON` 均按白色渲染。
 
+## 上传预览图（平台要求 230×328；同时展示黑袜 / 白袜两种背景）
+
+`upload/` 目录已生成一整套可直接上传的预览图（均由 `make_upload_previews.py` 从当前竖排版预览与白字 AOD 渲染）：
+
+| 文件 | 尺寸 | 用途 |
+| --- | --- | --- |
+| `upload/preview_230x328_black.png` | 230×328（1×） | 单张·黑袜，平台标准尺寸 |
+| `upload/preview_230x328_white.png` | 230×328（1×） | 单张·白袜，平台标准尺寸 |
+| `upload/preview_230x328_both.png` | 230×328（1×） | **双背景拼版**：标题 + 黑袜/白袜两个完整画面，平台只收 230×328 时用 |
+| `upload/preview_460x328_both.png` | 460×328（2× 宽） | **双背景并排纯预览**（推荐先试这个，两个 230×328 完整并排） |
+| `upload/preview_460x656_both.png` | 460×656（2×） | 双背景海报（标题 + 两个 230×328 面板 + 标签） |
+| `upload/preview_690x984_both.png` | 690×984（3×） | 双背景高清海报 |
+| `upload/preview_460x656_black.png` / `_white.png` | 460×656（2×） | 单背景 2 倍预览 |
+| `upload/preview_690x984_black.png` / `_white.png` | 690×984（3×） | 单背景 3 倍预览 |
+| `upload/preview_920x656_both.png` | 920×656（每个 460×656） | 双背景并排大图（纯预览） |
+| `upload/aod_230x328.png` | 230×328（1×） | 息屏预览，标准尺寸 |
+| `upload/aod_460x656.png` / `aod_690x984.png` | 460×656 / 690×984 | 息屏预览 2× / 3× |
+| `upload/vela_shirako.bin` | — | 竖排版表盘二进制副本（563,425 字节，与 `dist/vela_shirako.bin` 相同） |
+
+上传建议：
+
+1. **预览图**先试 `preview_460x328_both.png`（2 倍宽，完整同时展示黑袜/白袜两套背景）；
+   若平台拒绝非 230×328，再改传 `preview_230x328_both.png`（双背景拼版）或单张 `preview_230x328_black.png`。
+2. **息屏预览图**传 `aod_230x328.png`；若支持倍数可试 `aod_460x656.png`。
+3. **表盘文件**选 `vela_shirako.bin`（竖排版，ID `990000004`，标题「白子 NEO 竖」）。
+
+![上传用双背景 2× 海报](upload/preview_460x656_both.png)
+
 ## 多风格（黑袜 / 白袜）
 
 - 二进制包含 4 个原生 face：`黑袜主屏 / 黑袜 AOD / 白袜主屏 / 白袜 AOD`，
@@ -200,6 +228,8 @@ AOD 两版共用，黑底上只保留时间、日期和星期：
 - `assets/preview_black.png` / `preview_white.png` / `preview.png`：竖排版样例预览
 - `assets/preview_aod.png`：AOD 代表性预览
 - `screenshots/`：竖排版主屏黑/白、真实数值测试、轮播页、AOD、亮屏渐显序列
+- `make_upload_previews.py`：生成 `upload/` 下 230×328 及 2×/3×/4× 双背景与 AOD 上传预览图，并复制竖排版 `.bin`
+- `upload/`：可直接上传的预览图（230×328 / 460×328 / 460×656 / 690×984 / 920×656）、AOD 预览、`vela_shirako.bin`、`README.txt`
 - `../dist/vela_shirako_flat.bin` / `vela_shirako_flat_preview.png`：横排第一版产物与预览
 
 ## 构建
@@ -209,6 +239,7 @@ cd /root/workspace/xiaomibandmusic
 python3 watchface-shirako/make_assets.py        # 需要 /tmp/fonts/MiSans-Demibold.ttf
 python3 watchface-shirako/build_face.py         # 不依赖字体，CI 可直接重建竖排版
 python3 watchface-shirako/verify_face.py dist/vela_shirako.bin
+python3 watchface-shirako/make_upload_previews.py  # 生成 upload/ 下 230×328 及倍数预览图
 ```
 
 模拟器部署目录：
