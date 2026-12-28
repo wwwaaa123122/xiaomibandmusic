@@ -41,10 +41,10 @@
 8. **`watchface-shirako/`（白子 NEO 现代二次元 HUD 多风格 Lua 表盘，含定制 AOD）**
    - 336×480 n67 独立新设计，沿用用户现有两张白子插画（黑袜 / 白袜），表盘 ID `990000003`，标题「白子 NEO」。
    - 现代二次元「无框悬浮 HUD」：去掉所有矩形玻璃卡片/胶囊/Dock，文字与图标直接浮在原画上，仅用无边界羽化暗角保证可读性。
-   - 左侧窄栏竖排全部图标与数据：左上纯图标**半透明**青蓝渐变圆形「运动」按钮（无文字/无箭头）、电量+天气、步数（带细进度条）、千卡、心率，左下纯白齿轮；不遮人物脸/水手服/主体。右上仅悬浮 `HH:MM` 40px 白字 + 青色 `:SS` + `MM/DD WWW` 与 `SHIROKO / ABYDOS` 微字标。
+   - 左侧窄栏竖排全部图标与数据：左上纯白跑步图标（无圆框、无文字/箭头）、电量+天气、步数（带细进度条）、千卡、心率，左下纯白齿轮（无蓝点）；不遮人物脸/水手服/主体。右上仅悬浮 `HH:MM` 40px 白字 + 青色 `:SS` + `MM/DD WWW`，无英文微字标；右侧橙点已删，仅保留青色小四角星。
    - 8 个原生 `Sec[9]` 热区：运动、闹钟（时钟/日期）、计时器（秒）、设置、活力指标（步数/千卡/心率），全部互不重叠。
    - 全新 AOD「夜光环霓虹」：横向空心霓虹管 7 段 `HH:MM` + 白子破碎光环 + `SHIROKO / ABYDOS` 点阵字标 + 切角日期徽章；×0.62 压暗，最亮通道 158，亮像素 6.92%。
-   - 产物 `dist/vela_shirako.bin`（591,812 字节），预览 `dist/vela_shirako_preview.png`；源码、素材、预览与说明见 `watchface-shirako/README.md`。
+   - 产物 `dist/vela_shirako.bin`（591,421 字节），预览 `dist/vela_shirako_preview.png`；源码、素材、预览与说明见 `watchface-shirako/README.md`。
 9. **`watchface-common/` + `docs/WATCHFACE_SKILLS.md`（表盘公共模板与 Skill 对齐）**
    - 两套表盘共用 `watchface.lua.in` / `render_lua.py` 与 `verify_common.py`；CI 校验模板同步、重建并校验表盘。
    - 说明 9 Pro（336×480/n67）与手环 10（212×520/o66，Noeba 仅支持手环 10）的边界、变砖风险与真机验证清单，详见 `docs/WATCHFACE_SKILLS.md`。

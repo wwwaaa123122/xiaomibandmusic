@@ -46,10 +46,9 @@ LABEL = (214, 234, 252, 235)
 CLOCK_RIGHT_TIME = 294
 CLOCK_RIGHT_DATE = 326
 CLOCK_SEC_X = 298
-CLOCK_TIME_Y = 24
-CLOCK_SEC_Y = 45
-CLOCK_DATE_Y = 76
-CLOCK_MICRO_Y = 11
+CLOCK_TIME_Y = 20
+CLOCK_SEC_Y = 41
+CLOCK_DATE_Y = 72
 
 RAIL_VALUE_X = 8
 STEPS_VALUE_Y = 151
@@ -66,7 +65,7 @@ DOCK_COLS = (RAIL_VALUE_X, RAIL_VALUE_X, RAIL_VALUE_X)
 DOCK_VALUE_YS = (STEPS_VALUE_Y, KCAL_VALUE_Y, BPM_VALUE_Y)
 
 SPORT_CENTER = (36, 36)
-SPORT_RADIUS = 22
+SPORT_ICON_SIZE = 30
 GEAR_CENTER = (36, 438)
 BATTERY_ICON_POS = (11, 77)
 BATTERY_LABEL_POS = (33, 75)
@@ -362,28 +361,12 @@ def compose_background(art_path: Path, font_dir: Path) -> Image.Image:
                 sp[x, y] = (4, 10, 26, a)
     base.alpha_composite(scrim)
 
-    # ---- SPORT: icon-only circular cyan->blue button (no text, no box) ----
+    # ---- SPORT: plain white runner icon only (no circle, no frame, no text) ----
     cx, cy = SPORT_CENTER
-    r = SPORT_RADIUS
-    # soft cyan outer glow + dark drop shadow
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5), fill=(34, 211, 238, 52))
-    base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(5)))
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sh)
-    sd.ellipse((cx - r, cy - r + 4, cx + r, cy + r + 4), fill=(2, 8, 22, 135))
-    base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)))
-    # semi-transparent cyan->blue circle (illustration stays visible through it)
-    draw_circle_gradient(base, cx, cy, r, (34, 211, 238, 132), (59, 130, 246, 100))
-    # small top-left highlight arc for a clean glossy look
-    hl = Image.new("RGBA", (W * 4, H * 4), (0, 0, 0, 0))
-    hd = ImageDraw.Draw(hl)
-    hd.arc([(cx - r + 3) * 4, (cy - r + 3) * 4, (cx + r - 3) * 4, (cy + r - 3) * 4], 205, 275, fill=(255, 255, 255, 150), width=2 * 4)
-    base.alpha_composite(hl.resize((W, H), Image.LANCZOS))
-    ic_run = icon_running(27)
-    add_icon_shadow(base, ic_run, (cx - 13, cy - 13), blur=1.8, offset=(0, 1), alpha=120)
-    base.alpha_composite(ic_run, (cx - 13, cy - 13))
+    s = SPORT_ICON_SIZE
+    ic_run = icon_running(s)
+    add_icon_shadow(base, ic_run, (cx - s // 2, cy - s // 2), blur=2.6, offset=(1, 2), alpha=205)
+    base.alpha_composite(ic_run, (cx - s // 2, cy - s // 2))
 
     # ---- battery + weather rows (icon + live text, no pill) ----
     base.alpha_composite(icon_battery(16, 11), BATTERY_ICON_POS)
@@ -416,29 +399,9 @@ def compose_background(art_path: Path, font_dir: Path) -> Image.Image:
     gpos = (gcx - 13, gcy - 14)
     add_icon_shadow(base, ic_gear, gpos, blur=2.4, offset=(1, 2), alpha=190)
     base.alpha_composite(ic_gear, gpos)
-    d = ImageDraw.Draw(base)
-    d.ellipse((gcx + 14, gcy + 13, gcx + 18, gcy + 17), fill=CYAN_BRIGHT)
 
-    # ---- top-right micro wordmark (static, no box) ----
-    f_micro = font(font_dir, 8)
-    micro = "SHIROKO / ABYDOS"
-    mw = text_spaced_width(d, micro, f_micro, 1.25)
-    # soft shadow behind micro text for sky legibility
-    micro_right = CLOCK_RIGHT_DATE - 12
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(sh)
-    draw_text_spaced(sd, (micro_right - mw + 1, CLOCK_MICRO_Y + 1), micro, f_micro, (2, 8, 22, 190), spacing=1.25)
-    base.alpha_composite(sh.filter(ImageFilter.GaussianBlur(1.6)))
-    d = ImageDraw.Draw(base)
-    draw_text_spaced(d, (micro_right - mw, CLOCK_MICRO_Y), micro, f_micro, CYAN, spacing=1.25)
-    # tiny coral diamond at the right end of the micro row
-    cx2, cy2 = CLOCK_RIGHT_DATE - 4, CLOCK_MICRO_Y + 5
-    d.polygon([(cx2, cy2 - 4), (cx2 + 4, cy2), (cx2, cy2 + 4), (cx2 - 4, cy2)], fill=CORAL)
-
-    # ---- tiny sparkle stickers on the empty right edge (do not cover the character) ----
+    # ---- tiny cyan sparkle sticker on the empty right edge (no orange dot) ----
     base.alpha_composite(icon_sparkle(10, (103, 232, 249, 235)), (317, 208))
-    d = ImageDraw.Draw(base)
-    d.ellipse((316, 226, 321, 231), fill=CORAL)
 
     return base.convert("RGB")
 

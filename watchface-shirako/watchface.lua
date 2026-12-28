@@ -1,9 +1,8 @@
 -- SHIROKO NEO watchface for Xiaomi Smart Band 9 Pro (n67, 336x480)
 -- Modern anime "floating HUD" layout (v2): no rectangular cards/frames.
---   * left vertical rail: icon-only SPORT circle (no text), battery/weather,
---     STEPS + live progress bar, KCAL, BPM, icon-only gear at bottom-left
---   * top-right floating clock cluster: SHIROKO/ABYDOS micro wordmark,
---     big white HH:MM, cyan :SS, MM/DD WWW date
+--   * left vertical rail: plain white SPORT runner icon (no circle, no text),
+--     battery/weather, STEPS + live progress bar, KCAL, BPM, plain white gear
+--   * top-right floating clock cluster: big white HH:MM, cyan :SS, MM/DD WWW
 --   * two selectable styles (黑袜 / 白袜) share this Lua
 --
 -- Practical shortcuts are native Sec[9] hit zones (no Lua touch handling):
@@ -82,7 +81,7 @@ local step_bar = passthrough(lvgl.Object(root, {
 local time_opts = {
   text = "00:00",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 294), y_ofs = 24 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 294), y_ofs = 20 },
 }
 if f_time then time_opts.text_font = f_time end
 local time_lbl = make_label(time_opts)
@@ -90,7 +89,7 @@ local time_lbl = make_label(time_opts)
 local sec_opts = {
   text = ":00",
   text_color = 0x67E8F9,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 298, y_ofs = 45 },
+  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 298, y_ofs = 41 },
 }
 if f_sec then sec_opts.text_font = f_sec end
 local sec_lbl = make_label(sec_opts)
@@ -98,7 +97,7 @@ local sec_lbl = make_label(sec_opts)
 local date_opts = {
   text = "--/-- ---",
   text_color = 0xD8ECFF,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 76 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 72 },
 }
 if f_date then date_opts.text_font = f_date end
 local date_lbl = make_label(date_opts)

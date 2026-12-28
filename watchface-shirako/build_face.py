@@ -46,10 +46,10 @@ APPS = {
 # name, app, x, y, w, h  (absolute screen coordinates, 336x480 design)
 # Generous, mutually non-overlapping hit zones matching the floating v2 HUD.
 TAPS = [
-    ("tap_sport", "sport", 4, 4, 70, 70),             # icon-only SPORT circle (top-left)
-    ("tap_alarm_time", "alarm", 150, 8, 140, 70),     # floating HH:MM (+ micro wordmark)
-    ("tap_timer", "timer", 290, 8, 40, 70),           # cyan :SS right of the clock
-    ("tap_alarm_date", "alarm", 150, 80, 180, 26),    # MM/DD WWW date line
+    ("tap_sport", "sport", 4, 4, 70, 70),             # plain white runner icon (top-left)
+    ("tap_alarm_time", "alarm", 150, 6, 140, 66),     # floating HH:MM
+    ("tap_timer", "timer", 290, 6, 40, 66),           # cyan :SS right of the clock
+    ("tap_alarm_date", "alarm", 150, 74, 180, 28),    # MM/DD WWW date line
     ("tap_settings", "settings", 0, 396, 72, 68),     # plain gear icon (bottom-left)
     ("tap_steps", "activities", 0, 132, 76, 56),      # left rail: STEPS block + bar
     ("tap_kcal", "activities", 0, 194, 76, 44),       # left rail: KCAL block
