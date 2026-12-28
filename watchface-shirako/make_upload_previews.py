@@ -192,6 +192,15 @@ def main():
     (UPLOAD / "README.txt").write_text(guide, encoding="utf-8")
     print("wrote", (UPLOAD / "README.txt").relative_to(ROOT))
 
+    intro = """【推荐上传简介（直接复制）】
+白子 NEO 竖排时间表盘：黑袜/白袜双背景可切换，无框悬浮排版不遮挡人物。左侧竖排：跑步图标→运动，步数/千卡/心率→活力指标，齿轮→设置；右上竖排时/分/秒，点击时/分或日期→闹钟，点击秒→计时器；息屏为小号纯白时间+日期+星期，简洁省电、户外清晰。排版：deepseekv4.1flash；背景图：gpt。
+
+【精简版（不带署名）】
+白子 NEO 竖排时间表盘：黑袜/白袜双背景可切换，无框悬浮不挡人物。左侧竖排运动、电量天气、步数/千卡/心率、设置；右上竖排时/分/秒+日期星期，点时分或日期开闹钟，点秒开计时器。息屏小号纯白时间+日期+星期，简洁清晰。
+"""
+    (UPLOAD / "简介.txt").write_text(intro, encoding="utf-8")
+    print("wrote", (UPLOAD / "简介.txt").relative_to(ROOT))
+
 
 if __name__ == "__main__":
     main()
