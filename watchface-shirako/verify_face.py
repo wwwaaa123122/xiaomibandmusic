@@ -19,14 +19,14 @@ from verify_common import (  # noqa: E402
 )
 import aod_design  # noqa: E402
 
-EXPECTED_ID = "990000003"
-EXPECTED_TITLE = "白子 NEO"
+EXPECTED_ID = "990000004"
+EXPECTED_TITLE = "白子 NEO 竖"
 EXPECTED_STYLES = [("黑袜", 0), ("黑袜", 1), ("白袜", 0), ("白袜", 1)]
 EXPECTED_TAPS = [
     ("tap_sport", "0100f31000000000", 4, 4, 70, 70),
-    ("tap_alarm_time", "0100831200000000", 150, 6, 140, 66),
-    ("tap_timer", "0100631200000000", 290, 6, 40, 66),
-    ("tap_alarm_date", "0100831200000000", 150, 74, 180, 28),
+    ("tap_alarm_time", "0100831200000000", 240, 4, 90, 100),
+    ("tap_timer", "0100631200000000", 240, 104, 90, 50),
+    ("tap_alarm_date", "0100831200000000", 240, 154, 90, 30),
     ("tap_settings", "0100631100000000", 0, 396, 72, 68),
     ("tap_steps", "0100331100000000", 0, 132, 76, 56),
     ("tap_kcal", "0100331100000000", 0, 194, 76, 44),

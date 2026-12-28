@@ -2,46 +2,60 @@
 
 为小米手环 9 Pro（n67，336×480，固件 3.1.190）重新设计的独立 Lua 表盘：
 沿用用户正在使用的两张白子插画（黑袜 / 白袜）作为全屏背景，主屏采用**无边框、无卡片**的
-现代二次元悬浮 HUD：所有图标/数据沿左侧竖排，右上角仅保留悬浮时间与日期，把人物主体完整让出来。
-新设计放在独立子文件夹 `watchface-shirako/`，表盘 ID `990000003`，标题「白子 NEO」。
+现代二次元悬浮 HUD：图标与数据沿左侧竖排，右上角只保留悬浮时间/日期，把人物主体完整让出来。
 
-- 产物：`../dist/vela_shirako.bin`（591,421 字节，普通表盘资源，**不是固件**）
-- 预览：`../dist/vela_shirako_preview.png`
-- 表盘 ID：`990000003`（9 位社区自定义 ID）
-- SHA-256：`916a3ff31a605f22e6bc4aa5cb26582080f3f849191213d6e2bc94cb60ef8f38`
-- 下载：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_shirako.bin>
+本目录目前保留**两版可下载表盘**（不同表盘 ID，可同时安装对比）：
 
-![双样式预览](assets/preview.png)
+| 版本 | 文件 | 表盘 ID / 标题 | 大小 | SHA-256 |
+| --- | --- | --- | --- | --- |
+| **竖排时间版（v4，当前主产物）** | `../dist/vela_shirako.bin` | `990000004` / **白子 NEO 竖** | 593,669 字节 | `ac9f344853c20369a14c52c17829028a288f6b0e9334da7929bd292b10b08e18` |
+| **横排时间版（v3，第一版）** | `../dist/vela_shirako_flat.bin` | `990000003` / **白子 NEO** | 591,421 字节 | `916a3ff31a605f22e6bc4aa5cb26582080f3f849191213d6e2bc94cb60ef8f38` |
 
-![主屏黑袜](screenshots/emulator_main_black.png)
+- 竖排版下载：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_shirako.bin>
+- 横排版下载：<https://github.com/wwwaaa123122/xiaomibandmusic/raw/main/dist/vela_shirako_flat.bin>
+- 预览：`../dist/vela_shirako_preview.png`（竖排版）、`../dist/vela_shirako_flat_preview.png`（横排版）
+- 横排版提交：`812ecdf`；竖排版提交：本提交（HEAD）
 
-## v3 改版要点（在 v2 无框悬浮基础上）
+![双样式预览（竖排时间版）](assets/preview.png)
+
+![主屏黑袜（竖排时间版）](screenshots/emulator_main_black.png)
+
+## v4 改版要点（竖排时间版）
+
+- **时间竖着排**：右上角一列三行，一行 `HH`、一行 `MM`、一行 `SS`（青色），全部右对齐到 `x=326`；
+  `HH`/`MM` 白色 46px，`SS` 青色 46px，不加冒号、不加框。
+- **月份/日期/星期放一行**：`SS` 下方一行 `MM/DD WWW`（14px 浅蓝，如 `12/28 MON`），右对齐；
+  背后加一小块无边界羽化暗角，保证压在浅色头发上仍然清晰。
+- 保留 v3 的全部清理：纯白跑步图标（无圆框/无文字）、齿轮无蓝点、右上无英文、右侧无橙点。
+- 表盘 ID 改为 `990000004`、标题「白子 NEO 竖」，与横排版 `990000003` 互不覆盖，可同时安装。
+- 右上时间/秒/日期热区随之改为竖排布局：`HH+MM` → 闹钟、`SS` → 计时器、日期行 → 闹钟；
+  模拟器网格点 `g=(4,2)` 可直接命中真实计时器热区并实测打开 `timer`。
+
+## v3 改版要点（横排时间版，已保存在 `dist/vela_shirako_flat.bin`）
 
 1. **运动按钮去掉蓝色圆框**：左上角只剩纯白跑步图标（30px + 柔和投影），没有圆框、没有文字、没有箭头。
 2. **设置图标右下角蓝点删除**：左下只剩纯白齿轮图标。
 3. **右上角英文全部删除**：去掉 `SHIROKO / ABYDOS` 微字标与旁边珊瑚菱形，时钟整体上移。
 4. **中部右侧橙点删除**：只保留右侧空白处的青色小四角星。
-5. **保留 v2 的竖排左栏与无框设计**：电量、天气、步数（带细进度条）、千卡、心率全部竖排在左侧窄栏，不遮人物主体。
+5. 时间保持横排：`HH:MM`（40px 白）+ `:SS`（17px 青）+ 下方 `MM/DD WWW`（13px）。
 
 ## v2 改版要点（背景）
 
 1. **图标不挡人物主体，改为竖排**：取消横跨底部的 Dock；运动、电量、天气、步数、千卡、心率、设置
    全部收进左侧窄栏（`x=8..64`），落在 SCALE 大楼/栏杆/裙摆边缘上，不遮脸、不遮水手服、不遮主体。
-2. **去掉丑框**：删除右上时钟玻璃卡片、状态胶囊、底部 Dock、矩形渐变运动按钮等所有矩形框/切角卡片；
-   文字与图标直接浮在原画上，只用**无边界羽化暗角**（左缘 + 右上角 + 左下角）保证可读性。
-3. **运动按钮只留图标**：左上角只保留白色跑步图标，**没有「运动」文字、没有箭头**。
+2. **去掉丑框**：删除所有矩形玻璃卡片、状态胶囊、底部 Dock、矩形渐变按钮等；文字与图标直接浮在原画上，
+   只用**无边界羽化暗角**（左缘 + 右上角 + 日期区 + 左下角）保证可读性。
 
 ## 设计概念
 
-- **主色**：电光青 `#22D3EE` / `#67E8F9`、青蓝渐变 `#22D3EE→#3B82F6`、珊瑚 `#FF8A7A`、粉 `#FF9AC2`、
-  纯白文字、深海军蓝羽化暗角。
+- **主色**：电光青 `#22D3EE` / `#67E8F9`、珊瑚 `#FF8A7A`、粉 `#FF9AC2`、纯白文字、深海军蓝羽化暗角。
 - **无框悬浮**：没有卡片、没有描边矩形、没有 Dock；信息像手游 HUD 一样直接浮在画面上。
 - **双风格背景**：用户提供的两张 1050×1498 白子插画（黑袜 / 白袜），按 0.7 宽高比无拉伸裁切为
   336×480 全屏；仅做轻微色彩/对比增强、柔光与羽化暗角。本次没有调用 2x.nz 重新生图。
 - **无字体依赖**：主屏动态文字使用设备内置 `MiSans-Demibold`；AOD 全部由 Pillow 几何图元与内置
   5×7 点阵生成，`build_face.py` 可在无 `/tmp/fonts` 的 CI 环境重建。
 
-## 主屏布局（336×480）
+## 主屏布局（竖排时间版，336×480）
 
 | 区域 | 位置 | 内容 | 是否动态 |
 | --- | --- | --- | --- |
@@ -52,15 +66,15 @@
 | 千卡块 | 图标 `(10,198)`，标签 `(28,199)`，数值 `(8,213)` | 火焰 + 「千卡」+ 22px 数值 | 数值动态 |
 | 心率块 | 图标 `(10,260)`，标签 `(28,261)`，数值 `(8,275)` | 心电图标 + 「心率」+ 22px 数值 | 数值动态 |
 | 左下设置 | 圆心 `(36,438)` | 纯白齿轮图标，**无蓝点、无圆框/方框** | 静态（原生热区） |
-| 右上悬浮时钟 | `HH:MM` 40px 右缘 `x=294,y=20`；`:SS` 17px `x=298,y=41`；日期 13px 右缘 `x=326,y=72` | 白色 `HH:MM`、青色 `:SS`、`MM/DD WWW`（无英文微字标） | 时间/日期动态 |
-| 装饰 | 右侧 `(317,208)` | 青色四角星，位于空白天空/边缘（无橙点） | 静态 |
+| 右上竖排时间 | 右缘 `x=326`；`HH` 46px `y=8`；`MM` 46px `y=56`；`SS` 46px 青色 `y=104`；日期 14px `y=158` | 一行 `HH`、一行 `MM`、一行 `SS`；下方一行 `MM/DD WWW`；无英文微字标 | 时间/日期动态 |
+| 装饰 | 右侧 `(317,208)` | 青色四角星（无橙点） | 静态 |
 
 ### 动态数据（全部走顶层 `sub()` 辅助函数，仅 1 处 `dataman.subscribe`）
 
 | 数据 | dataman 键 | 范围 / 说明 |
 | --- | --- | --- |
-| 时 / 分 / 秒 | `timeHour` / `timeMinute` / `timeSecond` | 0–23 / 0–59 / 0–59 |
-| 月 / 日 / 星期 | `dateMonth` / `dateDay` / `dateWeek` | 日期显示 `MM/DD SUN..SAT` |
+| 时 / 分 / 秒 | `timeHour` / `timeMinute` / `timeSecond` | 三行分别 `%02d` 显示 |
+| 月 / 日 / 星期 | `dateMonth` / `dateDay` / `dateWeek` | 日期行 `MM/DD SUN..SAT` |
 | 步数 | `healthStepCount` | 0–500000 |
 | 步数目标进度 | `healthStepProgress` | 0–100；无值时按 `步数 / 8000` 回退 |
 | 卡路里 | `healthCalorie`，1.5s 无值回退 `healthCalorieValue` | 0–100000 |
@@ -73,25 +87,27 @@
 - 息屏时 `refresh_time / refresh_date / refresh_status / refresh_stats` 全部直接返回，
   `pageOnPause` / `ScreenStateChangedCB` 暂停 fallback 定时器，亮屏恢复。
 
-## 原生热区（8 个，全部 `Sec[9]` 原生跳转，互不重叠）
+## 原生热区（竖排时间版，8 个，全部 `Sec[9]` 原生跳转，互不重叠）
 
 | 区域 | 热区 `(x,y,w,h)` | 显示 | 点击动作 | 应用编号 / 应用码 |
 | --- | --- | --- | --- | --- |
 | SPORT 图标 | `(4,4,70,70)` | 白色跑步图标 | 打开运动 | `0x10f2` / `0x10f3` |
-| 右上时钟 `HH:MM` | `(150,6,140,66)` | 时间 | 打开闹钟 | `0x1282` / `0x1283` |
-| 青色秒 `:SS` | `(290,6,40,66)` | `:SS` | 打开计时器 | `0x1262` / `0x1263` |
-| 日期行 | `(150,74,180,28)` | `MM/DD WWW` | 打开闹钟 | `0x1282` / `0x1283` |
+| 竖排 `HH`+`MM` | `(240,4,90,100)` | 小时 + 分钟两行 | 打开闹钟 | `0x1282` / `0x1283` |
+| 竖排 `SS` | `(240,104,90,50)` | 青色秒 | 打开计时器 | `0x1262` / `0x1263` |
+| 日期行 | `(240,154,90,30)` | `MM/DD WWW` | 打开闹钟 | `0x1282` / `0x1283` |
 | 设置图标 | `(0,396,72,68)` | 齿轮 | 打开设置 | `0x1162` / `0x1163` |
 | 步数块 | `(0,132,76,56)` | 步数 + 进度条 | 打开活力指标 | `0x1132` / `0x1133` |
 | 千卡块 | `(0,194,76,44)` | 千卡 | 打开活力指标 | `0x1132` / `0x1133` |
 | 心率块 | `(0,254,76,48)` | 心率 | 打开活力指标 | `0x1132` / `0x1133` |
 
 - 继续使用 n67 原生 `Sec[9]` 的 `(h, w)` 写入顺序，校验脚本会断言实际命中区等于设计 `(w,h)`。
-- 所有左栏热区都在 `x=0..76` 内，互不重叠；右上时钟/秒/日期三个热区也互不重叠。
+- 左栏热区都在 `x=0..76` 内；右上竖排热区在 `x=240..330` 内，均互不重叠。
+- 横排版（`vela_shirako_flat.bin`）热区为：SPORT `(4,4,70,70)`、时钟 `(150,6,140,66)`、秒 `(290,6,40,66)`、
+  日期 `(150,74,180,28)`、设置 `(0,396,72,68)`、步数 `(0,132,76,56)`、千卡 `(0,194,76,44)`、心率 `(0,254,76,48)`。
 
 ## 息屏显示（AOD）：夜光环霓虹
 
-AOD 保持不变（v2 主屏改版不影响 AOD），为白子专门设计的 **「Night Halo」** 画面：
+AOD 两版共用，为白子专门设计的 **「Night Halo」** 画面：
 
 ![AOD 预览](assets/preview_aod.png)
 
@@ -114,9 +130,10 @@ AOD 保持不变（v2 主屏改版不影响 AOD），为白子专门设计的 **
 - 二进制包含 4 个原生 face：`黑袜主屏 / 黑袜 AOD / 白袜主屏 / 白袜 AOD`，
   header `faceCount=4`、`feature=0x06`；`Sec[5]` 分别携带 `_lua/theme1/theme1.lua` + `bg_black.bin`
   与 `_lua/theme2/theme2.lua` + `bg_white.bin`。
-- 模拟器实测：`config.json` 的 `theme_id=0` 加载 `theme1.lua` 显示黑袜（`screenshots/emulator_main_black.png`）；
-  `theme_id=2` 加载 `theme2.lua` 显示白袜（`screenshots/emulator_main_white.png`）。
-- 说明：本次模拟器运行中进入「编辑 → 样式」页时固件在 `wf_edit on_create` 后触发 data abort
+- 模拟器实测（竖排版 `990000004`）：`config.json` 的 `theme_id=0` 加载 `theme1.lua` 显示黑袜
+  （`screenshots/emulator_main_black.png`）；`theme_id=2` 加载 `theme2.lua` 显示白袜
+  （`screenshots/emulator_main_white.png`）。
+- 说明：模拟器运行中进入「编辑 → 样式」页时固件在 `wf_edit on_create` 后触发 data abort
   （旧 `watchface-schale` 同样可复现，属于模拟器/固件编辑页问题，不是本表盘独有），
   因此未取得样式编辑器截图；4-face 类型字节、名称、双 Lua、双背景与配对 AOD 已由 `verify_face.py` 完整校验。
 
@@ -130,12 +147,12 @@ AOD 保持不变（v2 主屏改版不影响 AOD），为白子专门设计的 **
 | 结束后 | `park_veil()`：`bg_opa=0`、1×1、移到 `(-10,-10)`、隐藏 |
 | 熄屏预置 | `arm_veil()`：预置 97 遮罩，下次点亮首帧无缝衔接 |
 
-模拟器抓帧亮度均值（336×466 设计区 RGB，`screenshots/wake_fade_sequence.png`）：
+模拟器抓帧亮度均值（竖排版，336×466 设计区 RGB，`screenshots/wake_fade_sequence.png`）：
 
 - AOD 息屏：**5.3**
-- 亮屏首帧：**96.7**（约为全亮 156.6 的 62%，与 97/255 遮罩一致，非黑屏）
-- 渐亮中：**130.9**
-- 全亮：**156.6**
+- 亮屏首帧：**95.9**（约为全亮 155.3 的 62%，与 97/255 遮罩一致，非黑屏）
+- 渐亮中：**134.7**
+- 全亮：**155.3**
 
 亮度单调上升，无黑闪/下凹；日志 `Screen state: AOD-->ON, source: BUTTON` → `pageOnResume`，无 Lua 错误。
 
@@ -143,47 +160,47 @@ AOD 保持不变（v2 主屏改版不影响 AOD），为白子专门设计的 **
 
 ## 模拟器验证记录（Vela 5.0 miwear watch 镜像，466×466 圆屏；n67 设计区 336×480 位于左上）
 
-- **加载**：`refresh_cur_watchface: create watchface(990000003)`，`theme1.lua` / `theme2.lua` 均成功运行，无 `ERR:`。
-- **轮播页**：`screenshots/emulator_carousel.png` 显示标题「白子 NEO」、耗电等级 1 与 v2 预览。
+- **加载**：`refresh_cur_watchface: create watchface(990000004)`，`theme1.lua` / `theme2.lua` 均成功运行，无 `ERR:`。
+- **轮播页**：`screenshots/emulator_carousel.png` 显示标题「白子 NEO 竖」、耗电等级 1 与竖排版预览。
 - **真实数值布局测试**：临时测试 Lua 注入样例值（非最终包）：电量 `78%`、天气 `18°C`、
   步数 `8654`、千卡 `328`、心率 `72`、步数进度 100%；截图 `screenshots/emulator_main_black_values.png`
-  确认左栏竖排数值不溢出、青色进度条完整填充、无任何矩形框遮挡人物。最终包使用 live dataman 数据
-  （模拟器无健康/天气数据时显示 `0 / 0 / -- / --°C`，电量为 `100%`）。
+  确认 `HH/MM/SS` 三行 + 日期行、左栏竖排数值、进度条均正常且无任何框遮挡人物。
 - **AOD**：`is_aod = 1`、`watchface_aod_create` 正常；`verify_face.py` 统计 max RGB 158、亮像素 6.92%。
-- **亮屏渐显**：抓帧 13 帧，均值 5.3 → 96.7 → 130.9 → 156.6，单调上升，无黑闪。
-- **原生热区（模拟器 7×7 网格整数触点实测，日志 `insert_app_to_list ... start_source = 9`）**：
-  - 运动 `g=(1,1)` → `com.xiaomi.miwear.sports`（左上跑步圆钮）
-  - 时钟 `g=(3,1)` → `com.xiaomi.miwear.alarm`
+- **亮屏渐显**：抓帧 12 帧，均值 5.3 → 95.9 → 134.7 → 155.3，单调上升，无黑闪。
+- **原生热区（竖排版，模拟器 7×7 网格整数触点实测，日志 `insert_app_to_list ... start_source = 9`）**：
+  - 运动 `g=(1,1)` → `com.xiaomi.miwear.sports`
+  - 闹钟 `g=(4,1)` → `com.xiaomi.miwear.alarm`（命中 `HH+MM` 热区）
+  - 计时器 `g=(4,2)` → `com.xiaomi.miwear.timer`（**直接命中真实 `SS` 热区，无需测试变体**）
   - 步数 `g=(1,2)` / 千卡 `g=(1,3)` / 心率 `g=(1,4)` → `com.xiaomi.miwear.activities`（活力指标）
   - 设置 `g=(1,6)` → `com.xiaomi.miwear.settings`
-  - 计时器：模拟器网格步长约 71.7px，无法用整数网格点命中真实的 `:SS` 窄热区；使用临时测试变体把计时器热区
-    扩到网格可命中后，`g=(4,1)` → `com.xiaomi.miwear.timer`（应用码 `0x1263` 实测有效）。
-    最终包保留真实像素级热区 `(290,8,40,70)`，真机点击青色秒即可打开计时器。
-  - 日期行与时钟共用闹钟应用码 `0x1283`；日期热区由 `verify_face.py` 校验不重叠。
+  - 日期行与 `HH+MM` 共用闹钟应用码 `0x1283`；日期热区由 `verify_face.py` 校验不重叠。
 - **结构校验**：`verify_face.py` 通过：4 face、两个 230×328 预览、两套 Lua+bg、8 个原生热区、
   `Sec[9]` 应用码与 `(h,w)` 顺序、Lua 生命周期/无嵌套订阅/新增传感器键、AOD 7 元素/2 图/4 列表/5 widget、
   AOD max RGB 158、亮像素 6.92%。
+- **横排第一版**：`vela_shirako_flat.bin`（ID `990000003`）在 commit `812ecdf` 中完成构建、校验与模拟器热区实测
+  （运动/闹钟/设置/步数/千卡/心率；计时器用临时网格变体实测 `timer`），预览见 `dist/vela_shirako_flat_preview.png`。
 
 ## 文件
 
-- `watchface.lua`：主屏 Lua（无框悬浮 HUD 标签、电量/天气/心率/步数/卡路里/进度条、唤醒渐显、生命周期）
-- `make_assets.py`：生成 336×480 背景（羽化暗角、竖排图标、纯图标运动圆钮）、单样式预览、双样式对比图、AOD 预览
+- `watchface.lua`：竖排版主屏 Lua（`HH/MM/SS` 三行标签、日期行、电量/天气/心率/步数/卡路里/进度条、唤醒渐显、生命周期）
+- `make_assets.py`：生成 336×480 背景（羽化暗角、左栏竖排图标、纯白运动图标、竖排时间预览）、单/双样式预览、AOD 预览
 - `aod_design.py`：AOD 霓虹管 7 段数字、点阵字、光环/日期徽章静态叠加图、AOD 表生成与预览/统计
-- `build_face.py`：构建 4-face 多风格表盘二进制（ID `990000003`、标题「白子 NEO」、8 个原生热区）
-- `verify_face.py`：结构与静态校验
+- `build_face.py`：构建 4-face 多风格表盘二进制（默认 ID `990000004`、标题「白子 NEO 竖」、竖排 8 热区；可用 `--face-id 990000003 --title 白子 NEO` 重建横排版）
+- `verify_face.py`：结构与静态校验（当前默认校验竖排版）
 - `base/n67_lua_face_template.bin`：官方 n67 3.1.190 Lua 表盘底包
 - `assets/source_black.jpg` / `source_white.jpg`：用户提供的两张白子原图（与旧白子表盘相同文件）
-- `assets/background_black.png` / `background_white.png`：336×480 主屏背景（无动态数字）
-- `assets/preview_black.png` / `preview_white.png` / `preview.png`：v2 样例预览
+- `assets/background_black.png` / `background_white.png`：竖排版 336×480 主屏背景（无动态数字）
+- `assets/preview_black.png` / `preview_white.png` / `preview.png`：竖排版样例预览
 - `assets/preview_aod.png`：AOD 代表性预览
-- `screenshots/`：主屏黑/白、真实数值测试、轮播页、AOD、亮屏渐显序列
+- `screenshots/`：竖排版主屏黑/白、真实数值测试、轮播页、AOD、亮屏渐显序列
+- `../dist/vela_shirako_flat.bin` / `vela_shirako_flat_preview.png`：横排第一版产物与预览
 
 ## 构建
 
 ```bash
 cd /root/workspace/xiaomibandmusic
 python3 watchface-shirako/make_assets.py        # 需要 /tmp/fonts/MiSans-Demibold.ttf
-python3 watchface-shirako/build_face.py         # 不依赖字体，CI 可直接重建
+python3 watchface-shirako/build_face.py         # 不依赖字体，CI 可直接重建竖排版
 python3 watchface-shirako/verify_face.py dist/vela_shirako.bin
 ```
 
@@ -200,10 +217,9 @@ python3 watchface-shirako/build_face.py --emu-dir /tmp/shirako_emu
 > 不要同时刷写固件，只通过 AstroBox / 表盘自定义工具安装普通表盘 `.bin`。
 
 1. 手机打开 AstroBox 或「表盘自定义工具」，连接手环（无需刷固件）。
-2. 选择「本地安装表盘」→ 选择 `dist/vela_shirako.bin`。
-3. 安装后在表盘列表选择「白子 NEO」；默认样式为「黑袜」。
+2. 选择「本地安装表盘」→ 选择 `dist/vela_shirako.bin`（竖排时间版）或 `dist/vela_shirako_flat.bin`（横排时间版）。
+3. 安装后在表盘列表选择「白子 NEO 竖」或「白子 NEO」；两者 ID 不同，可同时安装对比。默认样式均为「黑袜」。
 4. 切换样式：长按表盘 → 编辑 → 样式 → 上下滑动选「黑袜 / 白袜」→ 点 ✓ 保存。
 5. 开启系统息屏显示/AOD 后，会使用配对的自定义「夜光环霓虹」AOD。
-6. 点击左上跑步圆钮 → 运动；点击时钟或日期 → 闹钟；点击青色秒 → 计时器；点击左下齿轮 → 设置；
-   点击左栏步数/千卡/心率 → 活力指标。
-7. 若同时保留旧白子（`990000002`），两者标题/ID 不同，可共存。
+6. 竖排版点击：左上跑步图标 → 运动；点击 `HH`/`MM` 或日期行 → 闹钟；点击青色 `SS` → 计时器；左下齿轮 → 设置；左栏步数/千卡/心率 → 活力指标。
+7. 若同时保留旧白子（`990000002`），标题/ID 均不同，可共存。

@@ -1,12 +1,16 @@
 -- SHIROKO NEO watchface for Xiaomi Smart Band 9 Pro (n67, 336x480)
--- Modern anime "floating HUD" layout (v2): no rectangular cards/frames.
+-- Modern anime "floating HUD" layout (v4): no rectangular cards/frames.
 --   * left vertical rail: plain white SPORT runner icon (no circle, no text),
 --     battery/weather, STEPS + live progress bar, KCAL, BPM, plain white gear
---   * top-right floating clock cluster: big white HH:MM, cyan :SS, MM/DD WWW
+--   * top-right floating vertical clock stack, right-aligned:
+--       HH
+--       MM
+--       SS (cyan)
+--       MM/DD WWW (one line below)
 --   * two selectable styles (黑袜 / 白袜) share this Lua
 --
 -- Practical shortcuts are native Sec[9] hit zones (no Lua touch handling):
---   SPORT icon -> sports, clock/date -> alarm, seconds -> timer,
+--   SPORT icon -> sports, HH/MM -> alarm, SS -> timer, date -> alarm,
 --   gear -> settings, rail metrics -> activities.
 --
 -- Wake fade follows jeremisty99/miband9pro-brightness-fade (AOD x0.62 +
@@ -27,9 +31,9 @@ local function make_font(names, size)
 end
 
 local BOLD = { "MiSans-Demibold", "MiSans-Semibold", "MiSans-Medium", "MiSans-Regular" }
-local f_time = make_font(BOLD, 40)
-local f_sec = make_font(BOLD, 17)
-local f_date = make_font(BOLD, 13)
+local f_time = make_font(BOLD, 46)
+local f_sec = make_font(BOLD, 46)
+local f_date = make_font(BOLD, 14)
 local f_val = make_font(BOLD, 22)
 local f_stat = make_font(BOLD, 12)
 
@@ -76,20 +80,28 @@ local step_bar = passthrough(lvgl.Object(root, {
   pad_all = 0,
 }))
 
--- Top-right floating clock cluster (no card/box): big white HH:MM, cyan :SS,
--- MM/DD + weekday below.
-local time_opts = {
-  text = "00:00",
+-- Top-right floating vertical clock stack (no card/box), right-aligned at x=326:
+-- one line HH, one line MM, one line SS (cyan), then MM/DD WWW on one line.
+local hour_opts = {
+  text = "00",
   text_color = 0xFFFFFF,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 294), y_ofs = 20 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 8 },
 }
-if f_time then time_opts.text_font = f_time end
-local time_lbl = make_label(time_opts)
+if f_time then hour_opts.text_font = f_time end
+local hour_lbl = make_label(hour_opts)
+
+local min_opts = {
+  text = "00",
+  text_color = 0xFFFFFF,
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 56 },
+}
+if f_time then min_opts.text_font = f_time end
+local min_lbl = make_label(min_opts)
 
 local sec_opts = {
-  text = ":00",
+  text = "00",
   text_color = 0x67E8F9,
-  align = { type = lvgl.ALIGN.TOP_LEFT, x_ofs = 298, y_ofs = 41 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 104 },
 }
 if f_sec then sec_opts.text_font = f_sec end
 local sec_lbl = make_label(sec_opts)
@@ -97,7 +109,7 @@ local sec_lbl = make_label(sec_opts)
 local date_opts = {
   text = "--/-- ---",
   text_color = 0xD8ECFF,
-  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 72 },
+  align = { type = lvgl.ALIGN.TOP_RIGHT, x_ofs = -(W - 326), y_ofs = 158 },
 }
 if f_date then date_opts.text_font = f_date end
 local date_lbl = make_label(date_opts)
@@ -237,11 +249,14 @@ end
 
 local function refresh_time()
   if not state.screenOn then return end
-  if state.hour ~= nil and state.minute ~= nil then
-    set_text("time", time_lbl, string.format("%02d:%02d", state.hour, state.minute))
+  if state.hour ~= nil then
+    set_text("hour", hour_lbl, string.format("%02d", state.hour))
+  end
+  if state.minute ~= nil then
+    set_text("min", min_lbl, string.format("%02d", state.minute))
   end
   if state.second ~= nil then
-    set_text("sec", sec_lbl, string.format(":%02d", state.second))
+    set_text("sec", sec_lbl, string.format("%02d", state.second))
   end
 end
 
@@ -464,7 +479,8 @@ end
 _G.vela_shirako = {
   root = root,
   bg = bg,
-  time = time_lbl,
+  hour = hour_lbl,
+  min = min_lbl,
   sec = sec_lbl,
   date = date_lbl,
   steps = steps_lbl,

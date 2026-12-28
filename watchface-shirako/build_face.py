@@ -47,9 +47,9 @@ APPS = {
 # Generous, mutually non-overlapping hit zones matching the floating v2 HUD.
 TAPS = [
     ("tap_sport", "sport", 4, 4, 70, 70),             # plain white runner icon (top-left)
-    ("tap_alarm_time", "alarm", 150, 6, 140, 66),     # floating HH:MM
-    ("tap_timer", "timer", 290, 6, 40, 66),           # cyan :SS right of the clock
-    ("tap_alarm_date", "alarm", 150, 74, 180, 28),    # MM/DD WWW date line
+    ("tap_alarm_time", "alarm", 240, 4, 90, 100),     # vertical stack: HH + MM lines
+    ("tap_timer", "timer", 240, 104, 90, 50),         # vertical stack: cyan SS line
+    ("tap_alarm_date", "alarm", 240, 154, 90, 30),    # MM/DD WWW line below SS
     ("tap_settings", "settings", 0, 396, 72, 68),     # plain gear icon (bottom-left)
     ("tap_steps", "activities", 0, 132, 76, 56),      # left rail: STEPS block + bar
     ("tap_kcal", "activities", 0, 194, 76, 44),       # left rail: KCAL block
@@ -359,8 +359,8 @@ def main():
     ap.add_argument("--preview-black", type=Path, default=ROOT / "assets/preview_black.png")
     ap.add_argument("--preview-white", type=Path, default=ROOT / "assets/preview_white.png")
     ap.add_argument("--out", type=Path, default=REPO / "dist/vela_shirako.bin")
-    ap.add_argument("--face-id", default="990000003")
-    ap.add_argument("--title", default="白子 NEO")
+    ap.add_argument("--face-id", default="990000004")
+    ap.add_argument("--title", default="白子 NEO 竖")
     ap.add_argument("--style-a", default="黑袜")
     ap.add_argument("--style-b", default="白袜")
     ap.add_argument("--emu-dir", type=Path, default=None)

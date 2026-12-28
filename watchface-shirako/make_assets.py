@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
 """Generate SHIROKO NEO watchface backgrounds and preview assets.
 
-Design v2 (after user feedback):
-  * NO rectangular glass cards / frames / dock boxes.  The illustration stays
-    clean; text and icons float directly on the art with feathered dark scrims
-    for legibility.
-  * All icons / metrics are arranged VERTICALLY in a slim rail on the left edge
-    (over the SCALE building / railing, never over Shiroko's face or body):
-        sport (icon only, circular cyan->blue button, no text)
-        battery + weather rows
-        STEPS + live progress bar
-        KCAL
-        BPM
-        settings gear (icon only, bottom-left)
-  * Top-right: floating micro wordmark, big white HH:MM, cyan :SS and
-    MM/DD WWW date, right-aligned, with a soft feathered corner scrim (no box).
+Design v4 (vertical clock):
+  * v3 cleanups kept: plain white sport runner icon (no circle/frame/text),
+    no blue dot on the gear, no top-right English wordmark, no orange dot.
+  * Top-right clock is stacked VERTICALLY, right-aligned:
+        HH
+        MM
+        SS   (cyan)
+        MM/DD WWW  (one line below)
+    No boxes, only a soft feathered corner scrim behind the stack.
 
+Design v3 (flat clock) is preserved as dist/vela_shirako_flat.bin.
 The two user-supplied Shiroko illustrations (black / white tights) remain the
 full-bleed background.  Sample numbers are drawn only into preview_*.png;
 on-device values are live Lua labels.
@@ -43,12 +39,12 @@ SOFT = (216, 236, 255, 255)
 LABEL = (214, 234, 252, 235)
 
 # Layout constants shared with watchface.lua / build_face.py / verify_face.py
-CLOCK_RIGHT_TIME = 294
-CLOCK_RIGHT_DATE = 326
-CLOCK_SEC_X = 298
-CLOCK_TIME_Y = 20
-CLOCK_SEC_Y = 41
-CLOCK_DATE_Y = 72
+# v4 vertical clock stack, right-aligned at x=CLOCK_RIGHT
+CLOCK_RIGHT = 326
+CLOCK_HOUR_Y = 8
+CLOCK_MIN_Y = 56
+CLOCK_SEC_Y = 104
+CLOCK_DATE_Y = 158
 
 RAIL_VALUE_X = 8
 STEPS_VALUE_Y = 151
@@ -345,12 +341,18 @@ def compose_background(art_path: Path, font_dir: Path) -> Image.Image:
             if x < 90:
                 t = 1.0 - x / 90.0
                 a = max(a, int(126 * (t ** 1.65)))
-            # top-right corner scrim: soft ellipse behind the floating clock/date
-            dx = (x - 332) / 205.0
-            dy = (y - 22) / 124.0
+            # top-right corner scrim: soft ellipse behind the vertical HH/MM/SS/date stack
+            dx = (x - 334) / 160.0
+            dy = (y - 18) / 195.0
             d2 = dx * dx + dy * dy
             if d2 < 1.0:
-                a = max(a, int(168 * ((1.0 - d2) ** 1.35)))
+                a = max(a, int(165 * ((1.0 - d2) ** 1.25)))
+            # soft feathered patch behind the MM/DD WWW line (over bright hair)
+            dxd = (x - 292) / 86.0
+            dyd = (y - 166) / 28.0
+            d4 = dxd * dxd + dyd * dyd
+            if d4 < 1.0:
+                a = max(a, int(145 * ((1.0 - d4) ** 1.2)))
             # tiny bottom-left scrim for the plain gear icon
             dx2 = (x - 32) / 72.0
             dy2 = (y - 440) / 58.0
@@ -408,7 +410,7 @@ def compose_background(art_path: Path, font_dir: Path) -> Image.Image:
 
 def make_preview(bg: Image.Image, font_dir: Path, out_path: Path, sample=None):
     sample = sample or {
-        "time": "16:42", "sec": ":50", "date": "12/28 SUN",
+        "hour": "16", "min": "42", "sec": "50", "date": "12/28 SUN",
         "steps": "8654", "kcal": "328", "bpm": "72",
         "battery": "78%", "temp": "18°C", "pct": 100,
     }
@@ -420,18 +422,19 @@ def make_preview(bg: Image.Image, font_dir: Path, out_path: Path, sample=None):
     d.text(BATTERY_LABEL_POS, sample["battery"], font=f_stat, fill=WHITE)
     d.text(WEATHER_LABEL_POS, sample["temp"], font=f_stat, fill=WHITE)
 
-    # floating clock cluster (no box)
-    f_time = font(font_dir, 40)
-    f_sec = font(font_dir, 17)
-    f_date = font(font_dir, 13)
-    t = sample["time"]
-    tw = d.textlength(t, font=f_time)
-    tx = CLOCK_RIGHT_TIME - tw
-    d.text((tx, CLOCK_TIME_Y), t, font=f_time, fill=WHITE)
-    d.text((CLOCK_SEC_X, CLOCK_SEC_Y), sample["sec"], font=f_sec, fill=CYAN)
+    # stacked vertical clock cluster (no box): HH / MM / SS / date line
+    f_time = font(font_dir, 46)
+    f_date = font(font_dir, 14)
+    for y, txt, col in (
+        (CLOCK_HOUR_Y, sample["hour"], WHITE),
+        (CLOCK_MIN_Y, sample["min"], WHITE),
+        (CLOCK_SEC_Y, sample["sec"], CYAN),
+    ):
+        tw = d.textlength(txt, font=f_time)
+        d.text((CLOCK_RIGHT - tw, y), txt, font=f_time, fill=col)
     dt = sample["date"]
     dw = d.textlength(dt, font=f_date)
-    d.text((CLOCK_RIGHT_DATE - dw, CLOCK_DATE_Y), dt, font=f_date, fill=SOFT)
+    d.text((CLOCK_RIGHT - dw, CLOCK_DATE_Y), dt, font=f_date, fill=SOFT)
 
     # vertical rail values
     f_val = font(font_dir, 22)
